@@ -1,0 +1,15 @@
+[package]
+name = "rustoon-storage"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+rustoon-application.workspace = true
+rustoon-domain.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

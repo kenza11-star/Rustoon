@@ -1,0 +1,15 @@
+[package]
+name = "rustoon-core"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoon-application.workspace = true
+rustoon-domain.workspace = true
+rustoon-provider-demo.workspace = true
+rustoon-storage.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

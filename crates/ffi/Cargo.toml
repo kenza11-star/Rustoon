@@ -18,4 +18,9 @@ required-features = ["bindgen-cli"]
 bindgen-cli = ["uniffi/cli"]
 
 [dependencies]
+rustoon-core.workspace = true
+thiserror.workspace = true
 uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

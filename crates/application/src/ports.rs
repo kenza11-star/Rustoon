@@ -1,0 +1,48 @@
+use rustoon_domain::{
+    Bookmark, Chapter, Content, ContentKey, LibraryEntry, ReaderSettings, ReadingProgress, Result,
+    SourceId,
+};
+
+pub trait ContentStore {
+    fn upsert_content(&self, content: &Content) -> Result<()>;
+    fn content(&self, key: &ContentKey) -> Result<Option<Content>>;
+    /// Replaces the known chapter list of one title.
+    fn replace_chapters(&self, key: &ContentKey, chapters: &[Chapter]) -> Result<()>;
+    /// Chapters in reading order.
+    fn chapters(&self, key: &ContentKey) -> Result<Vec<Chapter>>;
+}
+
+pub trait LibraryStore {
+    /// Adding a title twice keeps the first timestamp.
+    fn add_to_library(&self, key: &ContentKey, added_at_unix_ms: i64) -> Result<()>;
+    fn remove_from_library(&self, key: &ContentKey) -> Result<()>;
+    fn in_library(&self, key: &ContentKey) -> Result<bool>;
+    /// Newest first.
+    fn library(&self) -> Result<Vec<LibraryEntry>>;
+}
+
+pub trait ProgressStore {
+    /// Keeps the newer of the stored and the given progress for the chapter.
+    fn save_progress(&self, progress: &ReadingProgress) -> Result<()>;
+    fn progress(&self, key: &ContentKey, chapter_id: &SourceId) -> Result<Option<ReadingProgress>>;
+    fn latest_progress(&self, key: &ContentKey) -> Result<Option<ReadingProgress>>;
+    /// The latest progress of each recently read title, newest first.
+    fn recent_progress(&self, limit: u32) -> Result<Vec<ReadingProgress>>;
+    fn clear_history(&self, key: &ContentKey) -> Result<()>;
+}
+
+pub trait SettingsStore {
+    fn reader_settings(&self) -> Result<ReaderSettings>;
+    fn save_reader_settings(&self, settings: &ReaderSettings) -> Result<()>;
+}
+
+pub trait BookmarkStore {
+    fn add_bookmark(&self, bookmark: &Bookmark) -> Result<()>;
+    fn remove_bookmark(
+        &self,
+        key: &ContentKey,
+        chapter_id: &SourceId,
+        page_index: u32,
+    ) -> Result<()>;
+    fn bookmarks(&self, key: &ContentKey) -> Result<Vec<Bookmark>>;
+}

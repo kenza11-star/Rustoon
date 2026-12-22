@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/ffi"]
+members = [
+  "crates/application",
+  "crates/core",
+  "crates/domain",
+  "crates/ffi",
+  "crates/providers/demo",
+  "crates/storage",
+]
 # GPUI has a very large, platform specific dependency graph. It gets its own
 # workspace so the shared core and mobile builds never resolve it.
 exclude = ["apps/desktop", "experiments"]
@@ -12,5 +19,15 @@ version = "0.1.0"
 rust-version = "1.97"
 
 [workspace.dependencies]
+rustoon-application = { path = "crates/application" }
+rustoon-core = { path = "crates/core" }
+rustoon-domain = { path = "crates/domain" }
+rustoon-provider-demo = { path = "crates/providers/demo" }
+rustoon-storage = { path = "crates/storage" }
+
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
 thiserror = "2"
 uniffi = "=0.33.0"

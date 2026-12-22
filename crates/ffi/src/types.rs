@@ -1,0 +1,122 @@
+//! DTOs crossing the FFI boundary and their conversions.
+
+use rustoon_core as core;
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum ApiError {
+    #[error("not found")]
+    NotFound,
+    #[error("invalid input: {reason}")]
+    InvalidInput { reason: String },
+    #[error("storage error: {reason}")]
+    Storage { reason: String },
+    #[error("network error: {reason}")]
+    Network { reason: String },
+    #[error("provider unavailable: {reason}")]
+    ProviderUnavailable { reason: String },
+    #[error("not permitted: {reason}")]
+    NotPermitted { reason: String },
+}
+
+impl From<core::CoreError> for ApiError {
+    fn from(error: core::CoreError) -> Self {
+        use core::CoreError as E;
+        match error {
+            E::NotFound => Self::NotFound,
+            E::InvalidInput(reason) => Self::InvalidInput { reason },
+            E::Storage(reason) => Self::Storage { reason },
+            E::Network(reason) => Self::Network { reason },
+            E::ProviderUnavailable(reason) => Self::ProviderUnavailable { reason },
+            E::NotPermitted(reason) => Self::NotPermitted { reason },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ContentRef {
+    pub provider_id: String,
+    pub content_id: String,
+}
+
+impl ContentRef {
+    pub(crate) fn key(&self) -> Result<core::ContentKey, ApiError> {
+        Ok(core::ContentKey::new(
+            self.provider_id.clone(),
+            self.content_id.clone(),
+        )?)
+    }
+}
+
+impl From<&core::ContentKey> for ContentRef {
+    fn from(key: &core::ContentKey) -> Self {
+        Self {
+            provider_id: key.provider_id.as_str().to_owned(),
+            content_id: key.content_id.as_str().to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ContentInfo {
+    pub reference: ContentRef,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub description: Option<String>,
+    pub language: Option<String>,
+    pub license_name: String,
+    pub attribution: Option<String>,
+    pub allows_offline: bool,
+}
+
+impl From<core::Content> for ContentInfo {
+    fn from(c: core::Content) -> Self {
+        Self {
+            reference: (&c.key).into(),
+            title: c.title,
+            authors: c.authors,
+            description: c.description,
+            language: c.language,
+            license_name: c.license.name,
+            attribution: c.license.attribution,
+            allows_offline: c.license.allows_offline,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ChapterInfo {
+    pub id: String,
+    pub title: String,
+}
+
+impl From<core::Chapter> for ChapterInfo {
+    fn from(c: core::Chapter) -> Self {
+        Self {
+            id: c.id.into(),
+            title: c.title,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Progress {
+    pub content: ContentRef,
+    pub chapter_id: String,
+    pub page_index: u32,
+    pub page_count: u32,
+    pub page_offset: f32,
+    pub updated_at_unix_ms: i64,
+}
+
+impl From<core::ReadingProgress> for Progress {
+    fn from(p: core::ReadingProgress) -> Self {
+        Self {
+            content: (&p.content).into(),
+            chapter_id: p.chapter_id.into(),
+            page_index: p.page_index,
+            page_count: p.page_count,
+            page_offset: p.page_offset,
+            updated_at_unix_ms: p.updated_at_unix_ms,
+        }
+    }
+}

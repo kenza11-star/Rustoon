@@ -2,8 +2,14 @@
 
 uniffi::setup_scaffolding!("rustoon");
 
+mod app;
+mod types;
+
+pub use app::RustoonCore;
+pub use types::{ApiError, ChapterInfo, ContentInfo, ContentRef, Progress};
+
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 1;
+pub const API_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {
