@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rustoon web spike</title>
+  <style>html, body { margin: 0; height: 100%; overflow: hidden; }</style>
+</head>
+<body>
+  <script type="module">
+    import init from "./pkg/rustoon-web-spike.js";
+    window.spikeStart = performance.now();
+    await init();
+    console.log(`init-ms ${Math.round(performance.now() - window.spikeStart)}`);
+  </script>
+</body>
+</html>

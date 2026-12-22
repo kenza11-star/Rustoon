@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "dev.kynx.rustoon.core"
+
+[bindings.swift]
+module_name = "RustoonCore"
+ffi_module_name = "RustoonCoreFFI"

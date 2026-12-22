@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Needed only so each job can commit its logs to the `ci-logs` branch.
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ci-out
+      - name: Format, lint and test
+        run: |
+          rustup show
+          bash tools/check-workspace.sh 2>&1 | tee ci-out/rust.log
+      - name: Commit the root lockfile if it is missing
+        run: bash tools/ci-commit-lockfile.sh Cargo.lock
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-publish-logs.sh rust "${{ job.status }}"
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ci-out
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Rust targets and cargo-ndk
+        run: |
+          {
+            rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+            cargo install cargo-ndk --locked
+          } 2>&1 | tee ci-out/setup.log
+      - name: Build Rust libraries and bindings
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK $ANDROID_NDK_HOME" | tee ci-out/native.log
+          bash tools/build-android.sh 2>&1 | tee -a ci-out/native.log
+      - name: Assemble debug APK
+        working-directory: apps/android
+        run: gradle --no-daemon --console=plain assembleDebug assembleDebugAndroidTest 2>&1 | tee ../../ci-out/gradle.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustoon-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instrumented tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/ci-emulator.sh
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-publish-logs.sh android "${{ job.status }}"
+
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ci-out
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libfontconfig-dev libfreetype-dev libx11-xcb-dev libxcb1-dev \
+            libssl-dev libasound2-dev libzstd-dev 2>&1 | tee ci-out/apt.log
+      - name: Build
+        working-directory: apps/desktop
+        run: |
+          rustup show
+          cargo build 2>&1 | tee ../../ci-out/desktop.log
+      - name: Smoke test under a virtual display
+        run: |
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers imagemagick > /dev/null
+          bash tools/ci-desktop-smoke.sh 2>&1 | tee ci-out/smoke.log
+      - name: Commit the desktop lockfile if it is missing
+        run: bash tools/ci-commit-lockfile.sh apps/desktop/Cargo.lock
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-publish-logs.sh desktop "${{ job.status }}"
+
+  web-spike:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ci-out
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Try the stable toolchain
+        working-directory: experiments/web-spike
+        run: |
+          rustup target add wasm32-unknown-unknown
+          if cargo build --release --target wasm32-unknown-unknown > ../../ci-out/stable.log 2>&1; then
+            echo "stable: builds" | tee ../../ci-out/result.log
+          else
+            echo "stable: fails" | tee ../../ci-out/result.log
+          fi
+      - name: Build with nightly
+        working-directory: experiments/web-spike
+        run: |
+          rustup toolchain install nightly --profile minimal --target wasm32-unknown-unknown
+          cargo +nightly build --release --target wasm32-unknown-unknown 2>&1 | tee ../../ci-out/nightly.log
+          rustc +nightly --version | tee -a ../../ci-out/result.log
+      - name: Bundle and run in headless Chromium
+        working-directory: experiments/web-spike
+        run: |
+          {
+            version=$(cargo +nightly metadata --format-version 1 | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')
+            cargo install wasm-bindgen-cli --version "$version" --locked
+            wasm-bindgen --target web --no-typescript --out-dir pkg target/wasm32-unknown-unknown/release/rustoon-web-spike.wasm
+            echo "wasm bytes: $(stat -c %s pkg/*.wasm)"
+            echo "wasm gzip bytes: $(gzip -9 -c pkg/*.wasm | wc -c)"
+            npm install --no-save playwright@1
+            npx playwright install --with-deps chromium
+            node probe.mjs ../../ci-out
+          } 2>&1 | tee ../../ci-out/browser.log
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-publish-logs.sh web-spike "${{ job.status }}"

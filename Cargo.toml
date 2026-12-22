@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/ffi"]
+# GPUI has a very large, platform specific dependency graph. It gets its own
+# workspace so the shared core and mobile builds never resolve it.
+exclude = ["apps/desktop", "experiments"]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+rust-version = "1.97"
+
+[workspace.dependencies]
+thiserror = "2"
+uniffi = "=0.33.0"

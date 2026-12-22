@@ -1,0 +1,35 @@
+# Rust
+target/
+*.rs.bk
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+apps/android/app/src/main/jniLibs/
+apps/android/app/src/main/java/
+
+# Apple
+*.xcodeproj/
+DerivedData/
+apps/ios/Frameworks/
+apps/ios/Sources/Generated/
+
+# Local data, caches and IDE state
+*.db
+*.db-wal
+*.db-shm
+.idea/
+.vscode/
+.DS_Store
+ci-out/
+dist/
+
+# Secrets and signing material
+.env
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
