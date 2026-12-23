@@ -20,7 +20,11 @@ fun main() = runBlocking {
     try {
         println("health: ${healthCheck()}")
         val first = RustoonRepository(dir.absolutePath, dir.resolve("cache").absolutePath)
-        val title = first.catalog().first().reference
+        check(first.providers().map { it.id } == listOf("demo", "peppercarrot"))
+        first.setProviderEnabled("peppercarrot", false) // no network in this test
+        val found = first.search("")
+        check(found.items.size == 3 && found.failures.isEmpty()) { "browse: $found" }
+        val title = found.items.first { it.reference.contentId == "paper-lighthouse" }.reference
         first.setInLibrary(title, true)
         first.saveProgress(title, "ch1", 3, 8, 0.5f)
 

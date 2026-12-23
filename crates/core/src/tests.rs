@@ -1,0 +1,208 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use async_trait::async_trait;
+use rustoon_provider_api::{Capability, ProviderManifest};
+
+use super::*;
+
+fn open(dir: &Path) -> Rustoon {
+    Rustoon::open(dir, dir).unwrap()
+}
+
+async fn first_sample(app: &Rustoon) -> (ContentKey, SourceId) {
+    let demo = ProviderId::new("demo").unwrap();
+    let key = app
+        .search(Some(&demo), "lighthouse", None)
+        .await
+        .unwrap()
+        .results[0]
+        .key
+        .clone();
+    let chapter = app.chapters(&key).await.unwrap()[0].id.clone();
+    (key, chapter)
+}
+
+#[tokio::test]
+async fn library_and_progress_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = {
+        let app = open(dir.path());
+        let (key, chapter) = first_sample(&app).await;
+        app.library.add(&key).unwrap();
+        app.reader
+            .save_progress(key.clone(), chapter, 4, 8, 0.5)
+            .unwrap();
+        key
+    };
+    let app = open(dir.path());
+    assert_eq!(app.library.entries().unwrap()[0].content.key, key);
+    let progress = app.reader.latest_progress(&key).unwrap().unwrap();
+    assert_eq!((progress.page_index, progress.page_count), (4, 8));
+}
+
+#[tokio::test]
+async fn unknown_titles_are_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let ghost = ContentKey::new("demo", "ghost").unwrap();
+    assert_eq!(app.details(&ghost).await, Err(CoreError::NotFound));
+    assert_eq!(app.library.add(&ghost), Err(CoreError::NotFound));
+}
+
+#[tokio::test]
+async fn a_chapter_is_read_one_page_file_at_a_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let (key, chapter) = first_sample(&app).await;
+    assert_eq!(app.cache_size_bytes().unwrap(), 0, "listing loads nothing");
+    assert_eq!(app.pages(&key, &chapter).await.unwrap().len(), 8);
+    let first = app.page_file(&key, &chapter, 0).await.unwrap();
+    let cached = app.cache_size_bytes().unwrap();
+    assert_eq!(cached, std::fs::metadata(&first).unwrap().len());
+
+    std::fs::write(&first, b"broken").unwrap();
+    let again = app.page_file(&key, &chapter, 0).await.unwrap();
+    assert_eq!(std::fs::metadata(again).unwrap().len(), cached);
+    assert_eq!(
+        app.page_file(&key, &chapter, 8).await,
+        Err(CoreError::NotFound)
+    );
+}
+
+/// An online provider that can be switched off like a lost connection.
+struct Flaky {
+    manifest: ProviderManifest,
+    online: AtomicBool,
+}
+
+impl Flaky {
+    fn new() -> Self {
+        Self {
+            manifest: ProviderManifest {
+                id: ProviderId::new("flaky").unwrap(),
+                name: "Flaky".into(),
+                version: 1,
+                languages: vec!["en".into()],
+                capabilities: vec![
+                    Capability::Search,
+                    Capability::Details,
+                    Capability::Chapters,
+                    Capability::Pages,
+                ],
+                allowed_hosts: vec!["flaky.test".into()],
+                permission: "test".into(),
+                permission_url: "https://flaky.test/license".into(),
+                attribution: "test".into(),
+            },
+            online: AtomicBool::new(true),
+        }
+    }
+
+    fn check(&self) -> Result<()> {
+        if self.online.load(Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err(CoreError::Network("offline".into()))
+        }
+    }
+
+    fn content() -> Content {
+        Content {
+            key: ContentKey::new("flaky", "t").unwrap(),
+            title: "Flaky title".into(),
+            authors: vec![],
+            description: None,
+            cover: None,
+            language: Some("en".into()),
+            license: License {
+                name: "CC0".into(),
+                url: None,
+                attribution: None,
+                allows_offline: true,
+            },
+        }
+    }
+}
+
+#[async_trait]
+impl Provider for Flaky {
+    fn manifest(&self) -> &ProviderManifest {
+        &self.manifest
+    }
+    async fn search(&self, _: &str, _: Option<&str>) -> Result<Vec<Content>> {
+        self.check()?;
+        Ok(vec![Self::content()])
+    }
+    async fn details(&self, _: &SourceId) -> Result<Content> {
+        self.check()?;
+        Ok(Self::content())
+    }
+    async fn chapters(&self, _: &SourceId) -> Result<Vec<Chapter>> {
+        self.check()?;
+        Ok(vec![Chapter {
+            content: Self::content().key,
+            id: SourceId::new("1")?,
+            order: 1,
+            title: "One".into(),
+            language: None,
+        }])
+    }
+    async fn pages(&self, _: &SourceId, _: &SourceId) -> Result<Vec<PageRef>> {
+        self.check()?;
+        Ok(vec![PageRef {
+            index: 0,
+            source: PageSource::Https {
+                url: "https://flaky.test/0.png".into(),
+            },
+        }])
+    }
+    async fn download(&self, _: &str, target: PathBuf) -> Result<()> {
+        self.check()?;
+        std::fs::write(target, b"image").map_err(|e| CoreError::Storage(e.to_string()))
+    }
+}
+
+#[tokio::test]
+async fn an_outage_or_disabled_provider_keeps_stored_data_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let flaky = Arc::new(Flaky::new());
+    let app = Rustoon::open_with(
+        dir.path(),
+        dir.path(),
+        vec![
+            Arc::new(rustoon_provider_demo::DemoProvider::new()),
+            flaky.clone(),
+        ],
+    )
+    .unwrap();
+    let key = Flaky::content().key;
+    let chapter = SourceId::new("1").unwrap();
+    assert_eq!(app.search(None, "", None).await.unwrap().results.len(), 4);
+    app.library.add(&key).unwrap();
+    app.chapters(&key).await.unwrap();
+    app.page_file(&key, &chapter, 0).await.unwrap();
+
+    flaky.online.store(false, Ordering::SeqCst);
+    let outcome = app.search(None, "", None).await.unwrap();
+    assert_eq!(outcome.results.len(), 3, "the samples still answer");
+    assert_eq!(outcome.failures.len(), 1);
+    assert_eq!(app.details(&key).await.unwrap().title, "Flaky title");
+    assert_eq!(app.chapters(&key).await.unwrap().len(), 1);
+    assert!(app.page_file(&key, &chapter, 0).await.is_ok());
+
+    app.set_provider_enabled(&key.provider_id, false).unwrap();
+    assert!(
+        app.search(None, "", None)
+            .await
+            .unwrap()
+            .failures
+            .is_empty()
+    );
+    assert_eq!(app.library.entries().unwrap().len(), 1);
+    assert!(app.page_file(&key, &chapter, 0).await.is_ok());
+    app.clear_cache().unwrap();
+    assert!(matches!(
+        app.page_file(&key, &chapter, 0).await,
+        Err(CoreError::ProviderUnavailable(_))
+    ));
+}

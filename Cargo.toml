@@ -6,6 +6,10 @@ members = [
   "crates/core",
   "crates/domain",
   "crates/ffi",
+  "crates/network",
+  "crates/provider_api",
+  "crates/provider_manager",
+  "crates/providers/peppercarrot",
   "crates/providers/demo",
   "crates/reader",
   "crates/storage",
@@ -25,11 +29,20 @@ rustoon-application = { path = "crates/application" }
 rustoon-cache = { path = "crates/cache" }
 rustoon-core = { path = "crates/core" }
 rustoon-domain = { path = "crates/domain" }
+rustoon-network = { path = "crates/network" }
+rustoon-provider-api = { path = "crates/provider_api" }
+rustoon-provider-manager = { path = "crates/provider_manager" }
+rustoon-provider-peppercarrot = { path = "crates/providers/peppercarrot" }
 rustoon-provider-demo = { path = "crates/providers/demo" }
 rustoon-reader = { path = "crates/reader" }
 rustoon-storage = { path = "crates/storage" }
 
+async-trait = "0.1"
+futures = "0.3"
 png = "0.18"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "io-util"] }
+wiremock = "0.6"
 proptest = "1"
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

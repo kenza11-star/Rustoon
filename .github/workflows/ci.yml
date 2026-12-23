@@ -30,6 +30,10 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q libjna-java > /dev/null
           bash tools/test-kotlin-bridge.sh 2>&1 | tee ci-out/kotlin-bridge.log
+      - name: Check the Pepper&Carrot API live (informational)
+        continue-on-error: true
+        run: |
+          cargo test -p rustoon-provider-peppercarrot -- --ignored 2>&1 | tee ci-out/live-api.log
       - name: Commit the root lockfile if it is missing
         run: bash tools/ci-commit-lockfile.sh Cargo.lock
       - name: Publish logs

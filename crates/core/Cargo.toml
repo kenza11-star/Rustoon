@@ -10,8 +10,15 @@ rustoon-application.workspace = true
 rustoon-cache.workspace = true
 rustoon-reader.workspace = true
 rustoon-domain.workspace = true
+rustoon-network.workspace = true
+rustoon-provider-api.workspace = true
+rustoon-provider-manager.workspace = true
+rustoon-provider-peppercarrot.workspace = true
+serde.workspace = true
+tokio.workspace = true
 rustoon-provider-demo.workspace = true
 rustoon-storage.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+async-trait.workspace = true

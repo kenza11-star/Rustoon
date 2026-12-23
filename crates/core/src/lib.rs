@@ -3,39 +3,89 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
-use rustoon_application::{ContentStore, LibraryService, ReaderService, SettingsService};
+use rustoon_application::{
+    ContentStore, LibraryService, PageListStore, ProviderStateStore, ReaderService, SettingsService,
+};
 use rustoon_cache::{FileCache, cache_key};
+use rustoon_provider_api::Provider;
+use rustoon_provider_manager::ProviderManager;
 use rustoon_storage::Database;
-
-pub use rustoon_reader::{Side, Step, adjacent_chapter, prefetch_window, step};
 
 pub use rustoon_domain::{
     Background, Bookmark, Chapter, Content, ContentKey, CoreError, FitMode, LibraryEntry, License,
-    PageRef, PageSource, ReaderSettings, ReadingDirection, ReadingMode, ReadingProgress, Result,
-    SourceId,
+    PageRef, PageSource, ProviderId, ReaderSettings, ReadingDirection, ReadingMode,
+    ReadingProgress, Result, SourceId,
 };
+pub use rustoon_provider_manager::{SearchFailure, SearchOutcome};
+pub use rustoon_reader::{Side, Step, adjacent_chapter, prefetch_window, step};
 
 /// Upper bound for cached page images.
 const CACHE_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
+/// Deadline for one provider operation.
+const PROVIDER_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// A provider as shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderInfo {
+    pub id: ProviderId,
+    pub name: String,
+    pub version: u32,
+    pub languages: Vec<String>,
+    pub permission: String,
+    pub permission_url: String,
+    pub attribution: String,
+    pub enabled: bool,
+}
 
 pub struct Rustoon {
     db: Arc<Database>,
     cache: FileCache<Database>,
+    providers: ProviderManager,
     pub library: LibraryService<Database>,
     pub reader: ReaderService<Database>,
     pub settings: SettingsService<Database>,
+}
+
+fn asset_key(provider: &ProviderId, source: &PageSource) -> String {
+    match source {
+        PageSource::Generated { seed } => cache_key(&[provider.as_str(), "generated", seed]),
+        PageSource::Https { url } => cache_key(&[provider.as_str(), "https", url]),
+    }
+}
+
+/// The providers compiled into the app.
+fn built_in_providers() -> Result<Vec<Arc<dyn Provider>>> {
+    Ok(vec![
+        Arc::new(rustoon_provider_demo::DemoProvider::new()),
+        Arc::new(rustoon_provider_peppercarrot::PepperCarrot::new()?),
+    ])
 }
 
 impl Rustoon {
     /// Opens (or creates) the database inside `data_dir`. Page images go to
     /// `cache_dir`. Both folders must be private to the app.
     pub fn open(data_dir: &Path, cache_dir: &Path) -> Result<Self> {
+        Self::open_with(data_dir, cache_dir, built_in_providers()?)
+    }
+
+    /// Like [`Self::open`] with a chosen set of providers.
+    pub fn open_with(
+        data_dir: &Path,
+        cache_dir: &Path,
+        providers: Vec<Arc<dyn Provider>>,
+    ) -> Result<Self> {
         std::fs::create_dir_all(data_dir)
             .map_err(|e| CoreError::Storage(format!("cannot create the data folder: {e}")))?;
         let db = Arc::new(Database::open(&data_dir.join("rustoon.db"))?);
+        let mut manager = ProviderManager::new(PROVIDER_TIMEOUT);
+        for provider in providers {
+            manager.register(provider)?;
+        }
         let app = Self {
             cache: FileCache::open(&cache_dir.join("pages"), CACHE_QUOTA_BYTES, db.clone())?,
+            providers: manager,
             library: LibraryService::new(db.clone()),
             reader: ReaderService::new(db.clone()),
             settings: SettingsService::new(db.clone()),
@@ -45,6 +95,7 @@ impl Rustoon {
         Ok(app)
     }
 
+    /// The samples work offline, so they are stored right away.
     fn seed_demo_catalog(&self) -> Result<()> {
         for content in rustoon_provider_demo::catalog() {
             self.db.upsert_content(&content)?;
@@ -54,45 +105,174 @@ impl Rustoon {
         Ok(())
     }
 
-    pub fn catalog(&self) -> Result<Vec<Content>> {
-        Ok(rustoon_provider_demo::catalog())
+    pub fn providers(&self) -> Result<Vec<ProviderInfo>> {
+        self.providers
+            .manifests()
+            .map(|m| {
+                Ok(ProviderInfo {
+                    id: m.id.clone(),
+                    name: m.name.clone(),
+                    version: m.version,
+                    languages: m.languages.clone(),
+                    permission: m.permission.clone(),
+                    permission_url: m.permission_url.clone(),
+                    attribution: m.attribution.clone(),
+                    enabled: self.db.provider_enabled(&m.id)?,
+                })
+            })
+            .collect()
     }
 
+    pub fn set_provider_enabled(&self, id: &ProviderId, enabled: bool) -> Result<()> {
+        if self.providers.get(id).is_none() {
+            return Err(CoreError::NotFound);
+        }
+        self.db.set_provider_enabled(id, enabled)
+    }
+
+    fn enabled(&self, id: &ProviderId) -> Result<bool> {
+        Ok(self.providers.get(id).is_some() && self.db.provider_enabled(id)?)
+    }
+
+    /// Searches enabled providers, or only `provider` when given. Providers that
+    /// fail are listed beside the results of those that answered.
+    pub async fn search(
+        &self,
+        provider: Option<&ProviderId>,
+        query: &str,
+        language: Option<&str>,
+    ) -> Result<SearchOutcome> {
+        let mut ids = Vec::new();
+        for manifest in self.providers.manifests() {
+            if provider.is_none_or(|p| p == &manifest.id)
+                && self.db.provider_enabled(&manifest.id)?
+            {
+                ids.push(manifest.id.clone());
+            }
+        }
+        let outcome = self.providers.search(&ids, query, language).await;
+        for content in &outcome.results {
+            self.db.upsert_content(content)?;
+        }
+        Ok(outcome)
+    }
+
+    /// Stored details, without contacting anyone.
     pub fn content(&self, key: &ContentKey) -> Result<Content> {
         self.db.content(key)?.ok_or(CoreError::NotFound)
     }
 
-    pub fn chapters(&self, key: &ContentKey) -> Result<Vec<Chapter>> {
+    /// Stored chapter list, without contacting anyone.
+    pub fn stored_chapters(&self, key: &ContentKey) -> Result<Vec<Chapter>> {
         self.db.chapters(key)
     }
 
-    /// Ordered page references of one chapter. No image is loaded.
-    pub fn pages(&self, key: &ContentKey, chapter: &SourceId) -> Result<Vec<PageRef>> {
-        rustoon_reader::ordered_pages(rustoon_provider_demo::pages(key, chapter)?)
+    /// Current details from the provider, or the stored copy when it is
+    /// unreachable or disabled.
+    pub async fn details(&self, key: &ContentKey) -> Result<Content> {
+        if self.enabled(&key.provider_id)? {
+            match self
+                .providers
+                .details(&key.provider_id, &key.content_id)
+                .await
+            {
+                Ok(content) => {
+                    self.db.upsert_content(&content)?;
+                    return Ok(content);
+                }
+                Err(error) => return self.db.content(key)?.ok_or(error),
+            }
+        }
+        self.content(key)
+    }
+
+    pub async fn chapters(&self, key: &ContentKey) -> Result<Vec<Chapter>> {
+        if self.enabled(&key.provider_id)? {
+            match self
+                .providers
+                .chapters(&key.provider_id, &key.content_id)
+                .await
+            {
+                Ok(chapters) => {
+                    if self.db.content(key)?.is_none() {
+                        self.details(key).await?;
+                    }
+                    self.db.replace_chapters(key, &chapters)?;
+                }
+                Err(error) => {
+                    let stored = self.db.chapters(key)?;
+                    return if stored.is_empty() {
+                        Err(error)
+                    } else {
+                        Ok(stored)
+                    };
+                }
+            }
+        }
+        self.db.chapters(key)
+    }
+
+    /// Ordered page references of one chapter. No image is loaded. A list that
+    /// was seen before is reused, so reading can continue offline.
+    pub async fn pages(&self, key: &ContentKey, chapter: &SourceId) -> Result<Vec<PageRef>> {
+        if let Some(pages) = self.db.page_list(key, chapter)? {
+            return Ok(pages);
+        }
+        if !self.enabled(&key.provider_id)? {
+            return Err(CoreError::ProviderUnavailable(
+                "the provider is disabled".into(),
+            ));
+        }
+        let pages = self
+            .providers
+            .pages(&key.provider_id, &key.content_id, chapter)
+            .await?;
+        let pages = rustoon_reader::ordered_pages(pages)?;
+        if self.db.content(key)?.is_none() {
+            self.details(key).await?;
+        }
+        self.db.save_page_list(key, chapter, &pages)?;
+        Ok(pages)
+    }
+
+    async fn page_source(
+        &self,
+        key: &ContentKey,
+        chapter: &SourceId,
+        index: u32,
+    ) -> Result<PageSource> {
+        let pages = self.pages(key, chapter).await?;
+        let page = pages.get(index as usize).ok_or(CoreError::NotFound)?;
+        Ok(page.source.clone())
     }
 
     /// The image of one page as a file, produced on first use.
-    pub fn page_file(&self, key: &ContentKey, chapter: &SourceId, index: u32) -> Result<PathBuf> {
-        let pages = self.pages(key, chapter)?;
-        let page = pages.get(index as usize).ok_or(CoreError::NotFound)?;
-        self.asset_file(&page.source)
+    pub async fn page_file(
+        &self,
+        key: &ContentKey,
+        chapter: &SourceId,
+        index: u32,
+    ) -> Result<PathBuf> {
+        let source = self.page_source(key, chapter, index).await?;
+        self.asset_file(&key.provider_id, &source).await
     }
 
-    pub fn cover_file(&self, key: &ContentKey) -> Result<Option<PathBuf>> {
-        let cover = self.content(key)?.cover;
-        cover.map(|source| self.asset_file(&source)).transpose()
+    pub async fn cover_file(&self, key: &ContentKey) -> Result<Option<PathBuf>> {
+        match self.content(key)?.cover {
+            Some(source) => Ok(Some(self.asset_file(&key.provider_id, &source).await?)),
+            None => Ok(None),
+        }
     }
 
     /// Drops a cached page that could not be decoded, so it is produced again.
-    pub fn discard_page_file(
+    pub async fn discard_page_file(
         &self,
         key: &ContentKey,
         chapter: &SourceId,
         index: u32,
     ) -> Result<()> {
-        let pages = self.pages(key, chapter)?;
-        let page = pages.get(index as usize).ok_or(CoreError::NotFound)?;
-        self.cache.remove(&asset_key(&page.source))
+        let source = self.page_source(key, chapter, index).await?;
+        self.cache.remove(&asset_key(&key.provider_id, &source))
     }
 
     pub fn cache_size_bytes(&self) -> Result<u64> {
@@ -103,76 +283,30 @@ impl Rustoon {
         self.cache.clear()
     }
 
-    fn asset_file(&self, source: &PageSource) -> Result<PathBuf> {
-        let key = asset_key(source);
+    async fn asset_file(&self, provider_id: &ProviderId, source: &PageSource) -> Result<PathBuf> {
+        let key = asset_key(provider_id, source);
         if let Some(path) = self.cache.get(&key)? {
             return Ok(path);
         }
+        let provider = self
+            .providers
+            .get(provider_id)
+            .ok_or_else(|| CoreError::ProviderUnavailable("provider is not installed".into()))?;
         match source {
-            PageSource::Generated { seed } => self
-                .cache
-                .put_bytes(&key, &rustoon_provider_demo::render(seed)?),
-            PageSource::Https { .. } => Err(CoreError::NotPermitted(
-                "no network provider is installed".into(),
-            )),
+            PageSource::Generated { seed } => self.cache.put_bytes(&key, &provider.render(seed)?),
+            PageSource::Https { url } => {
+                if !self.enabled(provider_id)? {
+                    return Err(CoreError::ProviderUnavailable(
+                        "the provider is disabled".into(),
+                    ));
+                }
+                let temp = self.cache.temp_path();
+                provider.download(url, temp.clone()).await?;
+                self.cache.commit(&key, &temp)
+            }
         }
-    }
-}
-
-fn asset_key(source: &PageSource) -> String {
-    match source {
-        PageSource::Generated { seed } => cache_key(&["generated", seed]),
-        PageSource::Https { url } => cache_key(&["https", url]),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn library_and_progress_survive_a_restart() {
-        let dir = tempfile::tempdir().unwrap();
-        let key = {
-            let app = Rustoon::open(dir.path(), dir.path()).unwrap();
-            let key = app.catalog().unwrap()[0].key.clone();
-            app.library.add(&key).unwrap();
-            let chapter = app.chapters(&key).unwrap()[0].id.clone();
-            app.reader
-                .save_progress(key.clone(), chapter, 4, 8, 0.5)
-                .unwrap();
-            key
-        };
-        let app = Rustoon::open(dir.path(), dir.path()).unwrap();
-        assert_eq!(app.library.entries().unwrap()[0].content.key, key);
-        let progress = app.reader.latest_progress(&key).unwrap().unwrap();
-        assert_eq!((progress.page_index, progress.page_count), (4, 8));
-    }
-
-    #[test]
-    fn unknown_titles_are_rejected() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = Rustoon::open(dir.path(), dir.path()).unwrap();
-        let ghost = ContentKey::new("demo", "ghost").unwrap();
-        assert_eq!(app.content(&ghost), Err(CoreError::NotFound));
-        assert_eq!(app.library.add(&ghost), Err(CoreError::NotFound));
-    }
-
-    #[test]
-    fn a_chapter_is_read_one_page_file_at_a_time() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = Rustoon::open(dir.path(), dir.path()).unwrap();
-        let key = app.catalog().unwrap()[0].key.clone();
-        let chapter = app.chapters(&key).unwrap()[0].id.clone();
-        assert_eq!(app.cache_size_bytes().unwrap(), 0, "listing loads nothing");
-        assert_eq!(app.pages(&key, &chapter).unwrap().len(), 8);
-        let first = app.page_file(&key, &chapter, 0).unwrap();
-        let cached = app.cache_size_bytes().unwrap();
-        assert_eq!(cached, std::fs::metadata(&first).unwrap().len());
-
-        std::fs::write(&first, b"broken").unwrap();
-        let again = app.page_file(&key, &chapter, 0).unwrap();
-        assert_eq!(std::fs::metadata(again).unwrap().len(), cached);
-        assert_eq!(app.page_file(&key, &chapter, 8), Err(CoreError::NotFound));
-    }
-}
+mod tests;

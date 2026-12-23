@@ -1,18 +1,26 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rustoon_core::{Rustoon, SourceId};
+use rustoon_core::{ProviderId, Rustoon, SourceId};
 
-use crate::types::{ApiError, ChapterInfo, ContentInfo, ContentRef, Progress, ReaderSettings};
+use crate::types::{
+    ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, Progress, ProviderInfo,
+    ReaderSettings,
+};
 
-/// The application as seen by Kotlin and Swift. Every method does disk work,
-/// so call it off the UI thread.
+/// The application as seen by Kotlin and Swift. Synchronous methods do disk
+/// work, so call them off the UI thread. Cancelling an async call cancels its
+/// network transfer.
 #[derive(uniffi::Object)]
 pub struct RustoonCore {
     app: Rustoon,
 }
 
-#[uniffi::export]
+fn path_string(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+#[uniffi::export(async_runtime = "tokio")]
 impl RustoonCore {
     #[uniffi::constructor]
     pub fn open(data_dir: String, cache_dir: String) -> Result<Arc<Self>, ApiError> {
@@ -20,16 +28,36 @@ impl RustoonCore {
         Ok(Arc::new(Self { app }))
     }
 
-    pub fn catalog(&self) -> Result<Vec<ContentInfo>, ApiError> {
-        Ok(self.app.catalog()?.into_iter().map(Into::into).collect())
+    pub fn providers(&self) -> Result<Vec<ProviderInfo>, ApiError> {
+        Ok(self.app.providers()?.into_iter().map(Into::into).collect())
     }
 
-    pub fn details(&self, content: ContentRef) -> Result<ContentInfo, ApiError> {
-        Ok(self.app.content(&content.key()?)?.into())
+    pub fn set_provider_enabled(&self, provider_id: String, enabled: bool) -> Result<(), ApiError> {
+        self.app
+            .set_provider_enabled(&ProviderId::new(provider_id)?, enabled)?;
+        Ok(())
     }
 
-    pub fn chapters(&self, content: ContentRef) -> Result<Vec<ChapterInfo>, ApiError> {
-        let chapters = self.app.chapters(&content.key()?)?;
+    pub async fn search(
+        &self,
+        provider_id: Option<String>,
+        query: String,
+        language: Option<String>,
+    ) -> Result<BrowseResult, ApiError> {
+        let provider = provider_id.map(ProviderId::new).transpose()?;
+        let outcome = self
+            .app
+            .search(provider.as_ref(), &query, language.as_deref())
+            .await?;
+        Ok(outcome.into())
+    }
+
+    pub async fn details(&self, content: ContentRef) -> Result<ContentInfo, ApiError> {
+        Ok(self.app.details(&content.key()?).await?.into())
+    }
+
+    pub async fn chapters(&self, content: ContentRef) -> Result<Vec<ChapterInfo>, ApiError> {
+        let chapters = self.app.chapters(&content.key()?).await?;
         Ok(chapters.into_iter().map(Into::into).collect())
     }
 
@@ -82,15 +110,28 @@ impl RustoonCore {
         Ok(progress.map(Into::into))
     }
 
-    pub fn page_count(&self, content: ContentRef, chapter_id: String) -> Result<u32, ApiError> {
+    pub fn latest_progress(&self, content: ContentRef) -> Result<Option<Progress>, ApiError> {
+        Ok(self
+            .app
+            .reader
+            .latest_progress(&content.key()?)?
+            .map(Into::into))
+    }
+
+    pub async fn page_count(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+    ) -> Result<u32, ApiError> {
         let pages = self
             .app
-            .pages(&content.key()?, &SourceId::new(chapter_id)?)?;
+            .pages(&content.key()?, &SourceId::new(chapter_id)?)
+            .await?;
         Ok(u32::try_from(pages.len()).unwrap_or(u32::MAX))
     }
 
     /// Path of the page image inside the cache folder given to `open`.
-    pub fn page_file(
+    pub async fn page_file(
         &self,
         content: ContentRef,
         chapter_id: String,
@@ -98,24 +139,26 @@ impl RustoonCore {
     ) -> Result<String, ApiError> {
         let path = self
             .app
-            .page_file(&content.key()?, &SourceId::new(chapter_id)?, index)?;
-        Ok(path.to_string_lossy().into_owned())
+            .page_file(&content.key()?, &SourceId::new(chapter_id)?, index)
+            .await?;
+        Ok(path_string(&path))
     }
 
-    pub fn discard_page_file(
+    pub async fn discard_page_file(
         &self,
         content: ContentRef,
         chapter_id: String,
         index: u32,
     ) -> Result<(), ApiError> {
         self.app
-            .discard_page_file(&content.key()?, &SourceId::new(chapter_id)?, index)?;
+            .discard_page_file(&content.key()?, &SourceId::new(chapter_id)?, index)
+            .await?;
         Ok(())
     }
 
-    pub fn cover_file(&self, content: ContentRef) -> Result<Option<String>, ApiError> {
-        let path = self.app.cover_file(&content.key()?)?;
-        Ok(path.map(|p| p.to_string_lossy().into_owned()))
+    pub async fn cover_file(&self, content: ContentRef) -> Result<Option<String>, ApiError> {
+        let path = self.app.cover_file(&content.key()?).await?;
+        Ok(path.as_deref().map(path_string))
     }
 
     pub fn adjacent_chapter(
@@ -124,7 +167,7 @@ impl RustoonCore {
         chapter_id: String,
         delta: i32,
     ) -> Result<Option<String>, ApiError> {
-        let chapters = self.app.chapters(&content.key()?)?;
+        let chapters = self.app.stored_chapters(&content.key()?)?;
         let found = rustoon_core::adjacent_chapter(&chapters, &SourceId::new(chapter_id)?, delta);
         Ok(found.map(Into::into))
     }
@@ -136,13 +179,5 @@ impl RustoonCore {
     pub fn save_reader_settings(&self, settings: ReaderSettings) -> Result<(), ApiError> {
         self.app.settings.save_reader(&settings.into())?;
         Ok(())
-    }
-
-    pub fn latest_progress(&self, content: ContentRef) -> Result<Option<Progress>, ApiError> {
-        Ok(self
-            .app
-            .reader
-            .latest_progress(&content.key()?)?
-            .map(Into::into))
     }
 }

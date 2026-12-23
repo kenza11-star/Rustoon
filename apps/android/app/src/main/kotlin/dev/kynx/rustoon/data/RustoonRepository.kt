@@ -31,13 +31,21 @@ class RustoonRepository(
     private val writes = CoroutineScope(SupervisorJob() + io)
     private var lastWrite: Job? = null
 
-    private suspend fun <T> call(block: (RustoonCore) -> T): T = withContext(io) { block(core) }
+    private suspend fun <T> call(block: suspend (RustoonCore) -> T): T =
+        withContext(io) { block(core) }
 
     private suspend fun awaitWrites() {
         synchronized(this) { lastWrite }?.join()
     }
 
-    suspend fun catalog() = call { it.catalog() }
+    suspend fun providers() = call { it.providers() }
+
+    suspend fun setProviderEnabled(providerId: String, enabled: Boolean) =
+        call { it.setProviderEnabled(providerId, enabled) }
+
+    /** Searches enabled providers. An empty [query] lists their catalogs. */
+    suspend fun search(query: String, providerId: String? = null, language: String? = null) =
+        call { it.search(providerId, query, language) }
 
     suspend fun library() = call { it.library() }
 

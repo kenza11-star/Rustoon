@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 3 — provider system
+
+- Provider contract, manifest and capability declarations.
+- Provider manager with validation, deadlines and failure isolation.
+- Shared network policy: host allow list, HTTPS, bounded retries, size limits.
+- Pepper&Carrot (CC BY 4.0) provider using its documented API.
+- Offline fallback to stored details, chapters, page lists and cached pages.
+- Android: search box and per-provider failure messages.
+
 ### Phase 2 — reader MVP
 
 - Page ordering, tap navigation, prefetch window and progress rules in the

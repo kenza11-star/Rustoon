@@ -1,5 +1,5 @@
 /// Errors shared by every layer above the domain.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
 pub enum CoreError {
     #[error("not found")]
     NotFound,

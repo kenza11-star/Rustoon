@@ -1,7 +1,10 @@
 //! Original sample titles, released as CC0, used for development and tests.
 //! Pages are drawn on the device, so nothing copyrighted is bundled.
 
+mod provider;
 mod render;
+
+pub use provider::DemoProvider;
 
 use rustoon_domain::{
     Chapter, Content, ContentKey, CoreError, License, PageRef, PageSource, Result, SourceId,

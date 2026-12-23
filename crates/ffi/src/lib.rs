@@ -9,12 +9,12 @@ mod types;
 pub use app::RustoonCore;
 pub use reader::{TapSide, TapStep, prefetch_pages, tap_step};
 pub use types::{
-    ApiError, Background, ChapterInfo, ContentInfo, ContentRef, FitMode, Progress, ReaderSettings,
-    ReadingDirection, ReadingMode,
+    ApiError, Background, BrowseResult, ChapterInfo, ContentInfo, ContentRef, FitMode, Progress,
+    ProviderFailure, ProviderInfo, ReaderSettings, ReadingDirection, ReadingMode,
 };
 
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 3;
+pub const API_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {

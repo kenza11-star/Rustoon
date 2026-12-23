@@ -194,3 +194,61 @@ impl From<ReaderSettings> for core::ReaderSettings {
         }
     }
 }
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ProviderInfo {
+    pub id: String,
+    pub name: String,
+    pub version: u32,
+    pub languages: Vec<String>,
+    pub permission: String,
+    pub permission_url: String,
+    pub attribution: String,
+    pub enabled: bool,
+}
+
+impl From<core::ProviderInfo> for ProviderInfo {
+    fn from(p: core::ProviderInfo) -> Self {
+        Self {
+            id: p.id.into(),
+            name: p.name,
+            version: p.version,
+            languages: p.languages,
+            permission: p.permission,
+            permission_url: p.permission_url,
+            attribution: p.attribution,
+            enabled: p.enabled,
+        }
+    }
+}
+
+/// A provider that could not answer.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ProviderFailure {
+    pub provider_id: String,
+    pub provider_name: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BrowseResult {
+    pub items: Vec<ContentInfo>,
+    pub failures: Vec<ProviderFailure>,
+}
+
+impl From<core::SearchOutcome> for BrowseResult {
+    fn from(outcome: core::SearchOutcome) -> Self {
+        Self {
+            items: outcome.results.into_iter().map(Into::into).collect(),
+            failures: outcome
+                .failures
+                .into_iter()
+                .map(|f| ProviderFailure {
+                    provider_id: f.provider_id.into(),
+                    provider_name: f.provider_name,
+                    message: f.error.to_string(),
+                })
+                .collect(),
+        }
+    }
+}

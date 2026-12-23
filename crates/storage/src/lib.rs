@@ -2,6 +2,7 @@
 
 mod cache_index;
 mod database;
+mod provider_data;
 mod repositories;
 
 pub use database::Database;

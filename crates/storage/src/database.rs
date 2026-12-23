@@ -9,6 +9,7 @@ use rustoon_domain::{CoreError, Result};
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_cached_assets.sql"),
+    include_str!("../migrations/0003_page_lists.sql"),
 ];
 
 pub struct Database {

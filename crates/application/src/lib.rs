@@ -6,7 +6,10 @@ mod reader_service;
 mod settings_service;
 
 pub use library_service::LibraryService;
-pub use ports::{BookmarkStore, ContentStore, LibraryStore, ProgressStore, SettingsStore};
+pub use ports::{
+    BookmarkStore, ContentStore, LibraryStore, PageListStore, ProgressStore, ProviderStateStore,
+    SettingsStore,
+};
 pub use reader_service::ReaderService;
 pub use settings_service::SettingsService;
 

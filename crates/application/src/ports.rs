@@ -1,6 +1,6 @@
 use rustoon_domain::{
-    Bookmark, Chapter, Content, ContentKey, LibraryEntry, ReaderSettings, ReadingProgress, Result,
-    SourceId,
+    Bookmark, Chapter, Content, ContentKey, LibraryEntry, PageRef, ProviderId, ReaderSettings,
+    ReadingProgress, Result, SourceId,
 };
 
 pub trait ContentStore {
@@ -45,4 +45,21 @@ pub trait BookmarkStore {
         page_index: u32,
     ) -> Result<()>;
     fn bookmarks(&self, key: &ContentKey) -> Result<Vec<Bookmark>>;
+}
+
+/// Page references kept so a chapter can be reopened without its provider.
+pub trait PageListStore {
+    fn page_list(&self, key: &ContentKey, chapter_id: &SourceId) -> Result<Option<Vec<PageRef>>>;
+    fn save_page_list(
+        &self,
+        key: &ContentKey,
+        chapter_id: &SourceId,
+        pages: &[PageRef],
+    ) -> Result<()>;
+}
+
+/// Which providers the user switched off. Unknown providers count as enabled.
+pub trait ProviderStateStore {
+    fn provider_enabled(&self, id: &ProviderId) -> Result<bool>;
+    fn set_provider_enabled(&self, id: &ProviderId, enabled: bool) -> Result<()>;
 }

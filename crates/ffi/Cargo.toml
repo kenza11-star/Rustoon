@@ -20,7 +20,7 @@ bindgen-cli = ["uniffi/cli"]
 [dependencies]
 rustoon-core.workspace = true
 thiserror.workspace = true
-uniffi.workspace = true
+uniffi = { workspace = true, features = ["tokio"] }
 
 [dev-dependencies]
 tempfile.workspace = true

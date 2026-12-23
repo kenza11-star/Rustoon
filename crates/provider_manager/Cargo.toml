@@ -1,0 +1,15 @@
+[package]
+name = "rustoon-provider-manager"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoon-domain.workspace = true
+rustoon-provider-api.workspace = true
+futures.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true

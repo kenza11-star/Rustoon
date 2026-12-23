@@ -7,4 +7,9 @@ rust-version.workspace = true
 
 [dependencies]
 rustoon-domain.workspace = true
+rustoon-provider-api.workspace = true
+async-trait.workspace = true
 png.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
