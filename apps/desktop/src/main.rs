@@ -1,36 +1,38 @@
-//! Phase 0 spike: GPUI opens a window and draws text.
+//! Rustoon for the desktop, built with GPUI on the shared Rust core.
 
-use gpui::{
-    App, Bounds, Context, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
-};
+mod app;
+mod backend;
+mod state;
+mod theme;
+mod views;
 
-struct Hello;
+use gpui::{App, Bounds, WindowBounds, WindowOptions, prelude::*, px, size};
 
-impl Render for Hello {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(0x121212))
-            .text_xl()
-            .text_color(rgb(0xf5f5f5))
-            .child("Rustoon desktop (GPUI)")
-    }
-}
-
-fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(480.), px(320.)), cx);
+fn main() -> std::process::ExitCode {
+    let backend = match backend::Backend::open(backend::data_folder()) {
+        Ok(backend) => backend,
+        Err(error) => {
+            eprintln!("Rustoon cannot start: {error}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    gpui_platform::application().run(move |cx: &mut App| {
+        let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| Hello),
+            |window, cx| {
+                let view = cx.new(|cx| app::AppView::new(backend, cx));
+                let focus = view.read(cx).focus.clone();
+                window.focus(&focus, cx);
+                view
+            },
         )
         .detach_and_log_err(cx);
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.activate(true);
     });
+    std::process::ExitCode::SUCCESS
 }

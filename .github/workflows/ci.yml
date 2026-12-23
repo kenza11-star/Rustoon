@@ -113,9 +113,12 @@ jobs:
         run: |
           rustup show
           cargo build 2>&1 | tee ../../ci-out/desktop.log
+          cargo fmt --check 2>&1 | tee ../../ci-out/desktop-fmt.log
+          cargo clippy --all-targets -- -D warnings 2>&1 | tee ../../ci-out/desktop-clippy.log
+          cargo test 2>&1 | tee ../../ci-out/desktop-test.log
       - name: Smoke test under a virtual display
         run: |
-          sudo apt-get install -y -q xvfb mesa-vulkan-drivers imagemagick > /dev/null
+          sudo apt-get install -y -q xvfb xdotool mesa-vulkan-drivers imagemagick > /dev/null
           bash tools/ci-desktop-smoke.sh 2>&1 | tee ci-out/smoke.log
       - name: Commit the desktop lockfile if it is missing
         run: bash tools/ci-commit-lockfile.sh apps/desktop/Cargo.lock
