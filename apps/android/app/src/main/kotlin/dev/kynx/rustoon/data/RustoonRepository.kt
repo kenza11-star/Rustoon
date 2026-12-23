@@ -3,16 +3,24 @@ package dev.kynx.rustoon.data
 import dev.kynx.rustoon.core.ChapterInfo
 import dev.kynx.rustoon.core.ContentInfo
 import dev.kynx.rustoon.core.ContentRef
+import dev.kynx.rustoon.core.DownloadStatus
+import dev.kynx.rustoon.core.HistoryEntry
 import dev.kynx.rustoon.core.Progress
 import dev.kynx.rustoon.core.ReaderSettings
 import dev.kynx.rustoon.core.RustoonCore
 import dev.kynx.rustoon.core.prefetchPages
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,6 +57,64 @@ class RustoonRepository(
 
     suspend fun library() = call { it.library() }
 
+    suspend fun history(limit: Int = 100): List<HistoryEntry> {
+        awaitWrites()
+        return call { it.history(limit.toUInt()) }
+    }
+
+    suspend fun clearHistory(content: ContentRef) {
+        awaitWrites()
+        call { it.clearHistory(content) }
+    }
+
+    suspend fun coverFile(content: ContentRef) = call { it.coverFile(content) }
+
+    suspend fun readerSettings() = call { it.readerSettings() }
+
+    suspend fun toggleBookmark(content: ContentRef, chapterId: String, page: Int) =
+        call { it.toggleBookmark(content, chapterId, page.toUInt()) }
+
+    suspend fun cacheSizeBytes() = call { it.cacheSizeBytes().toLong() }
+
+    suspend fun clearCache() = call { it.clearCache() }
+
+    private val downloadJobs = mutableMapOf<DownloadId, Job>()
+    private val downloadState = MutableStateFlow(DownloadState())
+
+    /** Downloads in progress and the last failures. */
+    val downloads: StateFlow<DownloadState> = downloadState.asStateFlow()
+
+    suspend fun downloadStatuses(content: ContentRef) =
+        call { it.downloadStatuses(content).associateBy { status -> status.chapterId } }
+
+    /** Keeps running when the screen closes. A second call for the same chapter is ignored. */
+    @Synchronized
+    fun startDownload(content: ContentRef, chapterId: String) {
+        val id = DownloadId(content, chapterId)
+        if (downloadJobs[id]?.isActive == true) return
+        downloadState.update { it.copy(active = it.active + id, failed = it.failed - id) }
+        downloadJobs[id] = writes.launch {
+            try {
+                core.downloadChapter(content, chapterId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val reason = error.userMessage()
+                downloadState.update { it.copy(failed = it.failed + (id to reason)) }
+            } finally {
+                downloadState.update { it.copy(active = it.active - id) }
+            }
+        }
+    }
+
+    /** Cancels a running download and deletes what was saved of the chapter. */
+    suspend fun removeDownload(content: ContentRef, chapterId: String) {
+        val id = DownloadId(content, chapterId)
+        synchronized(this) { downloadJobs.remove(id) }?.cancelAndJoin()
+        downloadState.update { it.copy(failed = it.failed - id) }
+        call { it.removeDownload(content, chapterId) }
+    }
+
     suspend fun details(content: ContentRef): TitleDetails {
         awaitWrites()
         return call {
@@ -57,6 +123,7 @@ class RustoonRepository(
                 chapters = it.chapters(content),
                 saved = it.isInLibrary(content),
                 latest = it.latestProgress(content),
+                downloads = it.downloadStatuses(content).associateBy { status -> status.chapterId },
             )
         }
     }
@@ -75,6 +142,7 @@ class RustoonRepository(
                 saved = it.progress(content, chapterId),
                 previousChapter = it.adjacentChapter(content, chapterId, -1),
                 nextChapter = it.adjacentChapter(content, chapterId, 1),
+                bookmarks = it.bookmarkedPages(content, chapterId).map { page -> page.toInt() }.toSet(),
             )
         }
     }
@@ -128,6 +196,14 @@ data class TitleDetails(
     val chapters: List<ChapterInfo>,
     val saved: Boolean,
     val latest: Progress?,
+    val downloads: Map<String, DownloadStatus>,
+)
+
+data class DownloadId(val content: ContentRef, val chapterId: String)
+
+data class DownloadState(
+    val active: Set<DownloadId> = emptySet(),
+    val failed: Map<DownloadId, String> = emptyMap(),
 )
 
 data class ChapterSession(
@@ -138,4 +214,5 @@ data class ChapterSession(
     val saved: Progress?,
     val previousChapter: String?,
     val nextChapter: String?,
+    val bookmarks: Set<Int>,
 )

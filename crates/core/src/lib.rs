@@ -1,6 +1,8 @@
 //! Composition root: wires storage, providers and use cases together.
 //! The mobile facade and the desktop app both build on this type.
 
+mod offline;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +15,7 @@ use rustoon_provider_api::Provider;
 use rustoon_provider_manager::ProviderManager;
 use rustoon_storage::Database;
 
+pub use rustoon_application::DownloadJob;
 pub use rustoon_domain::{
     Background, Bookmark, Chapter, Content, ContentKey, CoreError, FitMode, LibraryEntry, License,
     PageRef, PageSource, ProviderId, ReaderSettings, ReadingDirection, ReadingMode,
@@ -39,8 +42,17 @@ pub struct ProviderInfo {
     pub enabled: bool,
 }
 
+/// A title in the reading history with the place to resume.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistoryItem {
+    pub content: Content,
+    pub chapter_title: String,
+    pub progress: ReadingProgress,
+}
+
 pub struct Rustoon {
     db: Arc<Database>,
+    offline_dir: PathBuf,
     cache: FileCache<Database>,
     providers: ProviderManager,
     pub library: LibraryService<Database>,
@@ -84,6 +96,7 @@ impl Rustoon {
             manager.register(provider)?;
         }
         let app = Self {
+            offline_dir: data_dir.join("offline"),
             cache: FileCache::open(&cache_dir.join("pages"), CACHE_QUOTA_BYTES, db.clone())?,
             providers: manager,
             library: LibraryService::new(db.clone()),
@@ -103,6 +116,28 @@ impl Rustoon {
                 .replace_chapters(&content.key, &rustoon_provider_demo::chapters(&content.key))?;
         }
         Ok(())
+    }
+
+    /// Recently read titles, newest first.
+    pub fn history(&self, limit: u32) -> Result<Vec<HistoryItem>> {
+        let mut items = Vec::new();
+        for progress in self.reader.history(limit)? {
+            let Some(content) = self.db.content(&progress.content)? else {
+                continue;
+            };
+            let chapter_title = self
+                .db
+                .chapters(&progress.content)?
+                .into_iter()
+                .find(|c| c.id == progress.chapter_id)
+                .map_or_else(|| progress.chapter_id.as_str().to_owned(), |c| c.title);
+            items.push(HistoryItem {
+                content,
+                chapter_title,
+                progress,
+            });
+        }
+        Ok(items)
     }
 
     pub fn providers(&self) -> Result<Vec<ProviderInfo>> {
@@ -254,6 +289,10 @@ impl Rustoon {
         index: u32,
     ) -> Result<PathBuf> {
         let source = self.page_source(key, chapter, index).await?;
+        let saved = self.offline_path(key, &source);
+        if offline::present(&saved) {
+            return Ok(saved);
+        }
         self.asset_file(&key.provider_id, &source).await
     }
 
@@ -272,6 +311,7 @@ impl Rustoon {
         index: u32,
     ) -> Result<()> {
         let source = self.page_source(key, chapter, index).await?;
+        let _ = std::fs::remove_file(self.offline_path(key, &source));
         self.cache.remove(&asset_key(&key.provider_id, &source))
     }
 

@@ -11,22 +11,30 @@ import dev.kynx.rustoon.ui.reader.ReaderScreen
 @Composable
 fun RustoonRoot(repository: RustoonRepository) {
     val stack = rememberSaveable(saver = Screen.StackSaver) {
-        mutableStateListOf<Screen>(Screen.Home)
+        mutableStateListOf<Screen>(Screen.Main)
     }
     val states = rememberSaveableStateHolder()
-    BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
+
+    // A closed screen forgets its state, so reopening it reads the database again.
+    fun back() {
+        if (stack.size > 1) states.removeState(stack.removeAt(stack.lastIndex).encode())
+    }
+    fun open(screen: Screen) {
+        stack.add(screen)
+    }
+    BackHandler(enabled = stack.size > 1) { back() }
 
     val screen = stack.last()
-    // Keyed per screen, so going back restores scroll positions and a new
-    // chapter never shows the previous chapter's state.
     states.SaveableStateProvider(screen.encode()) {
         when (screen) {
-            Screen.Home -> HomeScreen(repository) { stack.add(Screen.Details(it)) }
-            is Screen.Details -> DetailsScreen(repository, screen.content) { chapterId ->
-                stack.add(Screen.Chapter(screen.content, chapterId))
+            Screen.Main -> MainScreen(repository, ::open)
+            Screen.Providers -> ProvidersScreen(repository, ::back)
+            is Screen.Details -> DetailsScreen(repository, screen.content, ::back) { chapterId ->
+                open(Screen.Chapter(screen.content, chapterId))
             }
             is Screen.Chapter -> ReaderScreen(repository, screen.content, screen.chapterId) {
                 stack[stack.lastIndex] = Screen.Chapter(screen.content, it)
+                states.removeState(screen.encode())
             }
         }
     }

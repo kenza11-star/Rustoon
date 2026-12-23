@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Phase 4 — Android MVP polish
+
+- Home (continue reading), Library, Browse, History, Settings, Sources and
+  Details screens with loading, error and empty states.
+- Offline chapter downloads where the license allows them; resumable.
+- Bookmarks, reading history, cache size and clearing.
+- Accessibility: headings, labelled buttons and screen reader actions for the
+  reader's tap zones. Light and dark theme, immersive reading.
+- Not yet verified on a device: see `docs/platform-status.md`.
+
 ### Phase 3 — provider system
 
 - Provider contract, manifest and capability declarations.

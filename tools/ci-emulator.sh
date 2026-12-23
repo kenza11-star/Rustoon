@@ -12,5 +12,6 @@ adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n dev.kynx.rustoon/.MainActivity | tee ci-out/launch.log
 sleep 5
 adb exec-out screencap -p > ci-out/screen.png
+adb shell dumpsys meminfo dev.kynx.rustoon > ci-out/meminfo.log
 adb logcat -d -s AndroidRuntime:E | tail -200 > ci-out/crash.log
 exit "$result"

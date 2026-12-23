@@ -5,11 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
 import dev.kynx.rustoon.ui.RustoonRoot
+import dev.kynx.rustoon.ui.theme.RustoonTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +16,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repository = (application as RustoonApp).repository
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            RustoonTheme {
                 Surface(Modifier.fillMaxSize()) { RustoonRoot(repository) }
             }
         }

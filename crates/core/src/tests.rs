@@ -206,3 +206,38 @@ async fn an_outage_or_disabled_provider_keeps_stored_data_readable() {
         Err(CoreError::ProviderUnavailable(_))
     ));
 }
+
+#[tokio::test]
+async fn downloaded_chapters_outlive_the_cache_and_the_provider() {
+    let dir = tempfile::tempdir().unwrap();
+    let flaky = Arc::new(Flaky::new());
+    let app = Rustoon::open_with(dir.path(), dir.path(), vec![flaky.clone()]).unwrap();
+    let key = Flaky::content().key;
+    let chapter = SourceId::new("1").unwrap();
+    app.search(None, "", None).await.unwrap();
+    app.chapters(&key).await.unwrap();
+
+    let job = app.download_chapter(&key, &chapter).await.unwrap();
+    assert!(job.is_complete() && job.total == 1);
+    app.clear_cache().unwrap();
+    flaky.online.store(false, Ordering::SeqCst);
+    let file = app.page_file(&key, &chapter, 0).await.unwrap();
+    assert_eq!(std::fs::read(file).unwrap(), b"image");
+
+    app.remove_download(&key, &chapter).await.unwrap();
+    assert_eq!(app.download_status(&key, &chapter).unwrap(), None);
+    assert!(app.page_file(&key, &chapter, 0).await.is_err());
+}
+
+#[tokio::test]
+async fn history_names_the_chapter_to_resume() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let (key, chapter) = first_sample(&app).await;
+    app.reader
+        .save_progress(key.clone(), chapter, 2, 8, 0.0)
+        .unwrap();
+    let history = app.history(10).unwrap();
+    assert_eq!(history[0].content.key, key);
+    assert_eq!(history[0].chapter_title, "Chapter 1");
+}

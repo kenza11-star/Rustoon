@@ -1,6 +1,7 @@
 package dev.kynx.rustoon
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -22,8 +23,19 @@ class LibraryFlowTest {
     }
 
     @Test
+    fun aSampleChapterOpensOnItsFirstPage() {
+        compose.onNodeWithText("Browse").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Hujan di Atap"), 60_000)
+        compose.onNodeWithText("Hujan di Atap").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Chapter 1"), 10_000)
+        compose.onNodeWithText("Chapter 1").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Page 1"), 10_000)
+    }
+
+    @Test
     fun fixtureTitleCanBeAddedToTheLibrary() {
-        compose.waitUntilAtLeastOneExists(hasText("The Paper Lighthouse"), 10_000)
+        compose.onNodeWithText("Browse").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("The Paper Lighthouse"), 60_000)
         compose.onNodeWithText("The Paper Lighthouse").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Add to library"), 10_000)
         compose.onNodeWithText("Add to library").performClick()

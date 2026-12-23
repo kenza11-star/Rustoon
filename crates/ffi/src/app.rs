@@ -4,8 +4,8 @@ use std::sync::Arc;
 use rustoon_core::{ProviderId, Rustoon, SourceId};
 
 use crate::types::{
-    ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, Progress, ProviderInfo,
-    ReaderSettings,
+    ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, DownloadStatus, HistoryEntry,
+    Progress, ProviderInfo, ReaderSettings,
 };
 
 /// The application as seen by Kotlin and Swift. Synchronous methods do disk
@@ -178,6 +178,92 @@ impl RustoonCore {
 
     pub fn save_reader_settings(&self, settings: ReaderSettings) -> Result<(), ApiError> {
         self.app.settings.save_reader(&settings.into())?;
+        Ok(())
+    }
+
+    /// Recently read titles, newest first.
+    pub fn history(&self, limit: u32) -> Result<Vec<HistoryEntry>, ApiError> {
+        Ok(self
+            .app
+            .history(limit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn clear_history(&self, content: ContentRef) -> Result<(), ApiError> {
+        self.app.reader.clear_history(&content.key()?)?;
+        Ok(())
+    }
+
+    /// Returns whether the page is bookmarked afterwards.
+    pub fn toggle_bookmark(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+        page_index: u32,
+    ) -> Result<bool, ApiError> {
+        Ok(self.app.reader.toggle_bookmark(
+            &content.key()?,
+            &SourceId::new(chapter_id)?,
+            page_index,
+        )?)
+    }
+
+    pub fn bookmarked_pages(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+    ) -> Result<Vec<u32>, ApiError> {
+        let chapter = SourceId::new(chapter_id)?;
+        let bookmarks = self.app.reader.bookmarks(&content.key()?)?;
+        Ok(bookmarks
+            .into_iter()
+            .filter(|b| b.chapter_id == chapter)
+            .map(|b| b.page_index)
+            .collect())
+    }
+
+    pub async fn download_chapter(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+    ) -> Result<DownloadStatus, ApiError> {
+        let job = self
+            .app
+            .download_chapter(&content.key()?, &SourceId::new(chapter_id)?)
+            .await?;
+        Ok(job.into())
+    }
+
+    pub async fn remove_download(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+    ) -> Result<(), ApiError> {
+        self.app
+            .remove_download(&content.key()?, &SourceId::new(chapter_id)?)
+            .await?;
+        Ok(())
+    }
+
+    /// Download state of every chapter of one title that has any.
+    pub fn download_statuses(&self, content: ContentRef) -> Result<Vec<DownloadStatus>, ApiError> {
+        let key = content.key()?;
+        let jobs = self.app.downloads()?;
+        Ok(jobs
+            .into_iter()
+            .filter(|j| j.content == key)
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn cache_size_bytes(&self) -> Result<u64, ApiError> {
+        Ok(self.app.cache_size_bytes()?)
+    }
+
+    pub fn clear_cache(&self) -> Result<(), ApiError> {
+        self.app.clear_cache()?;
         Ok(())
     }
 }

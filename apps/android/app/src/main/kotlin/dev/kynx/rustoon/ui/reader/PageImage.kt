@@ -31,6 +31,7 @@ import dev.kynx.rustoon.core.ContentRef
 import dev.kynx.rustoon.core.FitMode
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.data.sampleSize
+import dev.kynx.rustoon.data.userMessage
 import dev.kynx.rustoon.ui.Load
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,8 @@ private object Bitmaps : LruCache<String, ImageBitmap>(
 ) {
     override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 / 1024
 }
+
+fun trimDecodedImages() = Bitmaps.evictAll()
 
 suspend fun decodeImage(path: String, targetWidth: Int): ImageBitmap? =
     withContext(Dispatchers.Default) {
@@ -86,7 +89,7 @@ fun PageImage(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Load.Failed(error.message ?: "The page could not be loaded")
+            Load.Failed(error.userMessage())
         }
         if (value is Load.Ready) onLoaded()
     }

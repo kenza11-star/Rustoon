@@ -252,3 +252,37 @@ impl From<core::SearchOutcome> for BrowseResult {
         }
     }
 }
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct HistoryEntry {
+    pub content: ContentInfo,
+    pub chapter_title: String,
+    pub progress: Progress,
+}
+
+impl From<core::HistoryItem> for HistoryEntry {
+    fn from(item: core::HistoryItem) -> Self {
+        Self {
+            content: item.content.into(),
+            chapter_title: item.chapter_title,
+            progress: item.progress.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadStatus {
+    pub chapter_id: String,
+    pub completed: u32,
+    pub total: u32,
+}
+
+impl From<core::DownloadJob> for DownloadStatus {
+    fn from(job: core::DownloadJob) -> Self {
+        Self {
+            chapter_id: job.chapter_id.into(),
+            completed: job.completed,
+            total: job.total,
+        }
+    }
+}

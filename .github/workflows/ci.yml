@@ -68,7 +68,11 @@ jobs:
           bash tools/build-android.sh 2>&1 | tee -a ci-out/native.log
       - name: Assemble debug APK
         working-directory: apps/android
-        run: gradle --no-daemon --console=plain assembleDebug assembleDebugAndroidTest 2>&1 | tee ../../ci-out/gradle.log
+        run: gradle --no-daemon --console=plain assembleDebug assembleDebugAndroidTest testDebugUnitTest 2>&1 | tee ../../ci-out/gradle.log
+      - name: Android lint (informational)
+        continue-on-error: true
+        working-directory: apps/android
+        run: gradle --no-daemon --console=plain lintDebug 2>&1 | tee ../../ci-out/lint.log
       - uses: actions/upload-artifact@v4
         with:
           name: rustoon-debug-apk

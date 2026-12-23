@@ -63,3 +63,25 @@ pub trait ProviderStateStore {
     fn provider_enabled(&self, id: &ProviderId) -> Result<bool>;
     fn set_provider_enabled(&self, id: &ProviderId, enabled: bool) -> Result<()>;
 }
+
+/// A chapter saved for offline reading, complete or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadJob {
+    pub content: ContentKey,
+    pub chapter_id: SourceId,
+    pub completed: u32,
+    pub total: u32,
+}
+
+impl DownloadJob {
+    pub fn is_complete(&self) -> bool {
+        self.completed >= self.total
+    }
+}
+
+pub trait DownloadStore {
+    fn download_job(&self, key: &ContentKey, chapter_id: &SourceId) -> Result<Option<DownloadJob>>;
+    fn save_download_job(&self, job: &DownloadJob) -> Result<()>;
+    fn remove_download_job(&self, key: &ContentKey, chapter_id: &SourceId) -> Result<()>;
+    fn download_jobs(&self) -> Result<Vec<DownloadJob>>;
+}

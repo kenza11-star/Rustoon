@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.kynx.rustoon.data.userMessage
 import kotlinx.coroutines.CancellationException
 
 sealed interface Load<out T> {
@@ -39,7 +40,7 @@ fun <T> Loaded(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Load.Failed(error.message ?: "Something went wrong")
+            Load.Failed(error.userMessage())
         }
     }
     when (val current = state) {

@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -37,12 +40,19 @@ fun BoxScope.ReaderControls(
     session: ChapterSession,
     settings: ReaderSettings,
     page: Int,
+    bookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
     onSettings: (ReaderSettings) -> Unit,
     onJump: (Int) -> Unit,
     onChangeChapter: (String) -> Unit,
 ) {
     Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), tonalElevation = 4.dp) {
-        Column(Modifier.navigationBarsPadding().padding(12.dp)) {
+        Column(
+            Modifier.navigationBarsPadding()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp),
+        ) {
             Text("Page ${page + 1} of ${session.pageCount}")
             if (session.pageCount > 1) {
                 var slider by remember(page) { mutableFloatStateOf(page.toFloat()) }
@@ -54,25 +64,12 @@ fun BoxScope.ReaderControls(
                     modifier = Modifier.semantics { contentDescription = "Go to page" },
                 )
             }
-            Choices(ReadingMode.entries, settings.mode, { it.label() }) {
-                onSettings(settings.copy(mode = it))
-            }
-            if (settings.mode == ReadingMode.HORIZONTAL) {
-                Choices(ReadingDirection.entries, settings.direction, { it.label() }) {
-                    onSettings(settings.copy(direction = it))
-                }
-            }
-            Choices(FitMode.entries, settings.fit, { it.label() }) {
-                onSettings(settings.copy(fit = it))
-            }
-            Choices(Background.entries, settings.background, { it.label() }) {
-                onSettings(settings.copy(background = it))
-            }
             FilterChip(
-                selected = settings.keepScreenOn,
-                onClick = { onSettings(settings.copy(keepScreenOn = !settings.keepScreenOn)) },
-                label = { Text("Keep screen on") },
+                selected = bookmarked,
+                onClick = onToggleBookmark,
+                label = { Text(if (bookmarked) "Page bookmarked" else "Bookmark page") },
             )
+            ReaderSettingsChoices(settings, onSettings)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
                     enabled = session.previousChapter != null,
@@ -85,6 +82,28 @@ fun BoxScope.ReaderControls(
             }
         }
     }
+}
+
+/** Shared by the in-reader controls and the settings screen. */
+@Composable
+fun ReaderSettingsChoices(settings: ReaderSettings, onSettings: (ReaderSettings) -> Unit) {
+    Choices(ReadingMode.entries, settings.mode, { it.label() }) {
+        onSettings(settings.copy(mode = it))
+    }
+    if (settings.mode == ReadingMode.HORIZONTAL) {
+        Choices(ReadingDirection.entries, settings.direction, { it.label() }) {
+            onSettings(settings.copy(direction = it))
+        }
+    }
+    Choices(FitMode.entries, settings.fit, { it.label() }) { onSettings(settings.copy(fit = it)) }
+    Choices(Background.entries, settings.background, { it.label() }) {
+        onSettings(settings.copy(background = it))
+    }
+    FilterChip(
+        selected = settings.keepScreenOn,
+        onClick = { onSettings(settings.copy(keepScreenOn = !settings.keepScreenOn)) },
+        label = { Text("Keep screen on") },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

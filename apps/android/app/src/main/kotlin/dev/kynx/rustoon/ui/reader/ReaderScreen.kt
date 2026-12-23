@@ -1,5 +1,6 @@
 package dev.kynx.rustoon.ui.reader
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.kynx.rustoon.core.Background
@@ -55,6 +59,7 @@ private fun Reader(
     var offset by rememberSaveable { mutableFloatStateOf(session.saved?.pageOffset ?: 0f) }
     var controls by rememberSaveable { mutableStateOf(false) }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
+    var bookmarks by remember { mutableStateOf(session.bookmarks) }
 
     fun save() {
         repository.saveProgress(session.content, session.chapterId, page, session.pageCount, offset)
@@ -76,6 +81,20 @@ private fun Reader(
     DisposableEffect(view, settings.keepScreenOn) {
         view.keepScreenOn = settings.keepScreenOn
         onDispose { view.keepScreenOn = false }
+    }
+
+    // Full screen while reading; the bars return with the controls and on exit.
+    val window = LocalActivity.current?.window
+    DisposableEffect(window, controls) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        bars?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (controls) {
+            bars?.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            bars?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
     val background = when (settings.background) {
@@ -109,6 +128,14 @@ private fun Reader(
                 session = session,
                 settings = settings,
                 page = page,
+                bookmarked = page in bookmarks,
+                onToggleBookmark = {
+                    val target = page
+                    scope.launch {
+                        val now = repository.toggleBookmark(session.content, session.chapterId, target)
+                        bookmarks = if (now) bookmarks + target else bookmarks - target
+                    }
+                },
                 onSettings = {
                     settings = it
                     scope.launch { repository.saveReaderSettings(it) }

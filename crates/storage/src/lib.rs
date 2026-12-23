@@ -2,6 +2,7 @@
 
 mod cache_index;
 mod database;
+mod downloads;
 mod provider_data;
 mod repositories;
 

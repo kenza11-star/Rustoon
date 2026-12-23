@@ -19,6 +19,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import dev.kynx.rustoon.core.ReaderSettings
 import dev.kynx.rustoon.core.ReadingDirection
 import dev.kynx.rustoon.core.ReadingMode
@@ -45,6 +49,22 @@ class PagesState(
     val onToggleControls: () -> Unit,
     val onChangeChapter: (String) -> Unit,
 )
+
+/** The same moves as the invisible tap zones, for screen readers and switch access. */
+private fun Modifier.readerActions(
+    forwardSide: TapSide,
+    onSide: (TapSide) -> Unit,
+    onMiddle: () -> Unit,
+) = semantics {
+    val backwardSide = if (forwardSide == TapSide.LEFT) TapSide.RIGHT else TapSide.LEFT
+    // Without a description the container cannot take accessibility focus.
+    contentDescription = "Chapter pages"
+    customActions = listOf(
+        CustomAccessibilityAction("Next page") { onSide(forwardSide); true },
+        CustomAccessibilityAction("Previous page") { onSide(backwardSide); true },
+        CustomAccessibilityAction("Show or hide reader controls") { onMiddle(); true },
+    )
+}
 
 /** Splits taps into thirds: the sides turn, the middle shows the controls. */
 private fun Modifier.readerTaps(
@@ -121,7 +141,9 @@ fun VerticalPages(state: PagesState) {
     }
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().readerTaps(zoom, onSide) { current.onToggleControls() },
+        Modifier.fillMaxSize()
+            .readerActions(TapSide.RIGHT, onSide) { current.onToggleControls() }
+            .readerTaps(zoom, onSide) { current.onToggleControls() },
     ) {
         val viewportHeight = maxHeight
         LazyColumn(Modifier.fillMaxSize().zoomable(zoom, verticalScrolls = true), state = list) {
@@ -184,7 +206,13 @@ fun PagedPages(state: PagesState) {
     }
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().readerTaps(zoom, onSide) { current.onToggleControls() },
+        Modifier.fillMaxSize()
+            .readerActions(
+                if (state.settings.direction == ReadingDirection.RIGHT_TO_LEFT) TapSide.LEFT
+                else TapSide.RIGHT,
+                onSide,
+            ) { current.onToggleControls() }
+            .readerTaps(zoom, onSide) { current.onToggleControls() },
     ) {
         val viewportHeight = maxHeight
         HorizontalPager(
