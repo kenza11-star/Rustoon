@@ -58,6 +58,31 @@ fun main() = runBlocking {
         )
         check(step == TapStep.Page(1u)) { "right to left: $step" }
 
+        // The table every platform runs.
+        val cases = java.io.File("tests/behavior/reader_steps.tsv").readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+        check(cases.size >= 12) { "cases missing" }
+        for (line in cases) {
+            val (page, count, mode, direction, side) = line.split("\t")
+            val expected = when (val value = line.split("\t")[5]) {
+                "previous" -> TapStep.PreviousChapter
+                "next" -> TapStep.NextChapter
+                else -> TapStep.Page(value.toUInt())
+            }
+            val actual = tapStep(
+                page.toUInt(),
+                count.toUInt(),
+                if (mode == "vertical") ReadingMode.VERTICAL else ReadingMode.HORIZONTAL,
+                if (direction == "rtl") {
+                    ReadingDirection.RIGHT_TO_LEFT
+                } else {
+                    ReadingDirection.LEFT_TO_RIGHT
+                },
+                if (side == "right") TapSide.RIGHT else TapSide.LEFT,
+            )
+            check(actual == expected) { "case '$line' gave $actual" }
+        }
+
         check(verticalPosition(2, 50, 200, false, 8) == Position(2, 0.25f))
         check(verticalPosition(6, 50, 200, true, 8) == Position(7, 0f))
         check(sampleSize(800, 1200, 1080) == 1 && sampleSize(2400, 3600, 1080) == 2)

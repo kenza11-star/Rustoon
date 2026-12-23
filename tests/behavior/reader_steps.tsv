@@ -1,0 +1,14 @@
+# Shared behaviour cases for moving between pages. Every platform runs them.
+# page	page_count	mode	direction	side	expected (a page index, previous or next)
+0	8	vertical	ltr	right	1
+0	8	vertical	ltr	left	previous
+7	8	vertical	ltr	right	next
+3	8	vertical	rtl	right	4
+3	8	horizontal	ltr	right	4
+3	8	horizontal	ltr	left	2
+3	8	horizontal	rtl	left	4
+3	8	horizontal	rtl	right	2
+0	8	horizontal	rtl	right	previous
+7	8	horizontal	rtl	left	next
+0	1	horizontal	ltr	right	next
+0	1	horizontal	ltr	left	previous

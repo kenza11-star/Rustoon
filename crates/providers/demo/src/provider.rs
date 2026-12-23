@@ -39,12 +39,7 @@ impl Provider for DemoProvider {
     }
 
     async fn search(&self, query: &str, language: Option<&str>) -> Result<Vec<Content>> {
-        let query = query.trim().to_lowercase();
-        Ok(crate::catalog()
-            .into_iter()
-            .filter(|c| c.title.to_lowercase().contains(&query))
-            .filter(|c| language.is_none() || c.language.as_deref() == language)
-            .collect())
+        Ok(crate::search(query, language))
     }
 
     async fn details(&self, content_id: &SourceId) -> Result<Content> {

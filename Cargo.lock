@@ -1440,6 +1440,7 @@ name = "rustoon-application"
 version = "0.1.0"
 dependencies = [
  "rustoon-domain",
+ "web-time",
 ]
 
 [[package]]
@@ -1562,6 +1563,20 @@ dependencies = [
  "rustoon-domain",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "rustoon-web"
+version = "0.1.0"
+dependencies = [
+ "rustoon-application",
+ "rustoon-domain",
+ "rustoon-provider-demo",
+ "rustoon-reader",
+ "rustoon-storage",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

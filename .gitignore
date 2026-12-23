@@ -33,3 +33,8 @@ dist/
 *.jks
 *.p12
 *.mobileprovision
+
+# Web spike build output and test font
+experiments/web-spike/pkg/
+experiments/web-spike/font.ttf
+node_modules/

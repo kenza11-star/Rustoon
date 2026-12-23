@@ -8,10 +8,22 @@
 </head>
 <body>
   <script type="module">
-    import init from "./pkg/rustoon-web-spike.js";
-    window.spikeStart = performance.now();
+    import init, { start } from "./pkg/rustoon-web-spike.js";
+
+    // A test image, drawn here so no binary file is needed.
+    function testPage() {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 300 });
+      const g = canvas.getContext("2d");
+      g.fillStyle = "#ece8df"; g.fillRect(0, 0, 400, 300);
+      g.fillStyle = "#c2410c"; g.fillRect(40, 40, 320, 220);
+      return new Promise((done) => canvas.toBlob(done, "image/png"));
+    }
+    const bytes = async (source) => new Uint8Array(await source.arrayBuffer());
+
+    // font.ttf is copied next to this page at build time; see README.md.
+    const [font, page] = await Promise.all([fetch("./font.ttf").then(bytes), testPage().then(bytes)]);
     await init();
-    console.log(`init-ms ${Math.round(performance.now() - window.spikeStart)}`);
+    start(font, page);
   </script>
 </body>
 </html>

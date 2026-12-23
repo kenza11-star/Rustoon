@@ -108,6 +108,44 @@ mod tests {
         }
     }
 
+    /// The same table is run by the web, desktop, Android and iOS test suites.
+    #[test]
+    fn shared_behaviour_cases() {
+        let cases = include_str!("../../../tests/behavior/reader_steps.tsv");
+        for line in cases
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.is_empty())
+        {
+            let f: Vec<&str> = line.split('\t').collect();
+            let mode = if f[2] == "vertical" {
+                ReadingMode::Vertical
+            } else {
+                ReadingMode::Horizontal
+            };
+            let direction = if f[3] == "rtl" {
+                ReadingDirection::RightToLeft
+            } else {
+                ReadingDirection::LeftToRight
+            };
+            let side = if f[4] == "right" {
+                Side::Right
+            } else {
+                Side::Left
+            };
+            let expected = match f[5] {
+                "previous" => Step::PreviousChapter,
+                "next" => Step::NextChapter,
+                index => Step::Page(index.parse().unwrap()),
+            };
+            let (page, count) = (f[0].parse().unwrap(), f[1].parse().unwrap());
+            assert_eq!(
+                step(page, count, mode, direction, side),
+                expected,
+                "case: {line}"
+            );
+        }
+    }
+
     #[test]
     fn right_to_left_mirrors_paged_mode_only() {
         use ReadingDirection::RightToLeft as Rtl;

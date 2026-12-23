@@ -75,6 +75,16 @@ pub fn catalog() -> Vec<Content> {
     TITLES.iter().map(to_content).collect()
 }
 
+/// Titles whose name contains `query`, optionally in one language.
+pub fn search(query: &str, language: Option<&str>) -> Vec<Content> {
+    let query = query.trim().to_lowercase();
+    catalog()
+        .into_iter()
+        .filter(|c| c.title.to_lowercase().contains(&query))
+        .filter(|c| language.is_none() || c.language.as_deref() == language)
+        .collect()
+}
+
 pub fn chapters(content: &ContentKey) -> Vec<Chapter> {
     let Some(title) = TITLES.iter().find(|t| &key(t.id) == content) else {
         return Vec::new();

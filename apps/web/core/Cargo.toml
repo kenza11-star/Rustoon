@@ -1,0 +1,24 @@
+[package]
+name = "rustoon-web"
+description = "The shared domain and application layers, compiled for the browser."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustoon-application.workspace = true
+rustoon-domain.workspace = true
+rustoon-provider-demo.workspace = true
+rustoon-reader.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+rustoon-storage.workspace = true

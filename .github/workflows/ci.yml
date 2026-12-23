@@ -128,9 +128,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/ci-publish-logs.sh desktop "${{ job.status }}"
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ci-out
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build
+        run: |
+          {
+            rustup target add wasm32-unknown-unknown
+            version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | tail -1 | cut -d'"' -f2)
+            cargo install wasm-bindgen-cli --version "$version" --locked
+            bash tools/build-web.sh
+          } 2>&1 | tee ci-out/web-build.log
+      - name: Browser smoke test
+        run: |
+          {
+            npm install --no-save playwright@1
+            npx playwright install --with-deps chromium
+            node apps/web/smoke.mjs ci-out
+          } 2>&1 | tee ci-out/web-smoke.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustoon-web
+          path: apps/web/dist
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-publish-logs.sh web "${{ job.status }}"
+
   web-spike:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: --cfg getrandom_backend="wasm_js"
     steps:
       - uses: actions/checkout@v4
       - run: mkdir -p ci-out
@@ -163,6 +199,7 @@ jobs:
             echo "wasm gzip bytes: $(gzip -9 -c pkg/*.wasm | wc -c)"
             npm install --no-save playwright@1
             npx playwright install --with-deps chromium
+            cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf font.ttf
             node probe.mjs ../../ci-out
           } 2>&1 | tee ../../ci-out/browser.log
       - name: Publish logs

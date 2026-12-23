@@ -191,6 +191,47 @@ mod tests {
         assert_eq!(turn(1, 5, &settings, Side::Right, false), Step::Page(2));
     }
 
+    /// The shared table, through the arrow-key path the reader uses.
+    #[test]
+    fn shared_behaviour_cases() {
+        let cases = include_str!("../../../tests/behavior/reader_steps.tsv");
+        for line in cases
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.is_empty())
+        {
+            let f: Vec<&str> = line.split('\t').collect();
+            let settings = ReaderSettings {
+                mode: if f[2] == "vertical" {
+                    ReadingMode::Vertical
+                } else {
+                    ReadingMode::Horizontal
+                },
+                direction: if f[3] == "rtl" {
+                    ReadingDirection::RightToLeft
+                } else {
+                    ReadingDirection::LeftToRight
+                },
+                ..Default::default()
+            };
+            let side = if f[4] == "right" {
+                Side::Right
+            } else {
+                Side::Left
+            };
+            let expected = match f[5] {
+                "previous" => Step::PreviousChapter,
+                "next" => Step::NextChapter,
+                index => Step::Page(index.parse().unwrap()),
+            };
+            let (page, count) = (f[0].parse().unwrap(), f[1].parse().unwrap());
+            assert_eq!(
+                turn(page, count, &settings, side, true),
+                expected,
+                "case: {line}"
+            );
+        }
+    }
+
     #[test]
     fn pages_fit_the_window() {
         assert_eq!(

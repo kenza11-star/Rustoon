@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'">
+  <title>Rustoon</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="bar">
+    <a class="brand" href="#/browse">Rustoon</a>
+    <nav aria-label="Sections">
+      <a href="#/browse">Browse</a>
+      <a href="#/library">Library</a>
+      <a href="#/history">History</a>
+      <a href="#/settings">Settings</a>
+    </nav>
+  </header>
+  <p id="message" role="alert" hidden></p>
+  <main id="view" tabindex="-1">Loading…</main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
