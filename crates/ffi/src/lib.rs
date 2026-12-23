@@ -3,13 +3,18 @@
 uniffi::setup_scaffolding!("rustoon");
 
 mod app;
+mod reader;
 mod types;
 
 pub use app::RustoonCore;
-pub use types::{ApiError, ChapterInfo, ContentInfo, ContentRef, Progress};
+pub use reader::{TapSide, TapStep, prefetch_pages, tap_step};
+pub use types::{
+    ApiError, Background, ChapterInfo, ContentInfo, ContentRef, FitMode, Progress, ReaderSettings,
+    ReadingDirection, ReadingMode,
+};
 
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 2;
+pub const API_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {

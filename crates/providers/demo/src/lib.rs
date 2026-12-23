@@ -1,7 +1,11 @@
 //! Original sample titles, released as CC0, used for development and tests.
 //! Pages are drawn on the device, so nothing copyrighted is bundled.
 
-use rustoon_domain::{Chapter, Content, ContentKey, License, PageSource, SourceId};
+mod render;
+
+use rustoon_domain::{
+    Chapter, Content, ContentKey, CoreError, License, PageRef, PageSource, Result, SourceId,
+};
 
 pub const PROVIDER_ID: &str = "demo";
 
@@ -83,6 +87,47 @@ pub fn chapters(content: &ContentKey) -> Vec<Chapter> {
         .collect()
 }
 
+/// Page list of a sample chapter.
+pub fn pages(content: &ContentKey, chapter: &SourceId) -> Result<Vec<PageRef>> {
+    if !chapters(content).iter().any(|c| &c.id == chapter) {
+        return Err(CoreError::NotFound);
+    }
+    let count = if content.content_id.as_str() == "long-strip" {
+        12
+    } else {
+        8
+    };
+    Ok((0..count)
+        .map(|index| PageRef {
+            index,
+            source: PageSource::Generated {
+                seed: format!(
+                    "{}/{}/{index}",
+                    content.content_id.as_str(),
+                    chapter.as_str()
+                ),
+            },
+        })
+        .collect())
+}
+
+/// Renders the image behind a `Generated` page source as PNG bytes.
+pub fn render(seed: &str) -> Result<Vec<u8>> {
+    let mut parts = seed.split('/');
+    let title = parts.next().unwrap_or_default();
+    let last = seed.rsplit('/').next().unwrap_or_default();
+    if !TITLES.iter().any(|t| t.id == title) {
+        return Err(CoreError::NotFound);
+    }
+    let (number, width, height) = match last.parse::<u32>() {
+        Ok(index) if title == "long-strip" => (index + 1, 800, 2400),
+        Ok(index) => (index + 1, 800, 1200),
+        Err(_) => (1, 600, 900),
+    };
+    render::page_png(seed, number, width, height)
+        .map_err(|e| CoreError::Storage(format!("cannot draw the sample page: {e}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +139,20 @@ mod tests {
             assert_eq!(content.license.name, "CC0-1.0");
         }
         assert!(chapters(&key("missing")).is_empty());
+    }
+
+    #[test]
+    fn pages_render_deterministically() {
+        let content = key("paper-lighthouse");
+        let list = pages(&content, &SourceId::new("ch1").unwrap()).unwrap();
+        assert_eq!(list.len(), 8);
+        let PageSource::Generated { seed } = &list[0].source else {
+            panic!("demo pages are generated");
+        };
+        let image = render(seed).unwrap();
+        assert!(image.starts_with(b"\x89PNG"));
+        assert_eq!(image, render(seed).unwrap());
+        assert!(render("unknown/ch1/0").is_err());
+        assert!(pages(&content, &SourceId::new("ch99").unwrap()).is_err());
     }
 }

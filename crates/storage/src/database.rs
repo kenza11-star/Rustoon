@@ -6,7 +6,10 @@ use rusqlite::Connection;
 use rustoon_domain::{CoreError, Result};
 
 /// Applied in order; `PRAGMA user_version` records how many have run.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_initial.sql"),
+    include_str!("../migrations/0002_cached_assets.sql"),
+];
 
 pub struct Database {
     connection: Mutex<Connection>,

@@ -2,10 +2,12 @@
 resolver = "2"
 members = [
   "crates/application",
+  "crates/cache",
   "crates/core",
   "crates/domain",
   "crates/ffi",
   "crates/providers/demo",
+  "crates/reader",
   "crates/storage",
 ]
 # GPUI has a very large, platform specific dependency graph. It gets its own
@@ -20,14 +22,19 @@ rust-version = "1.97"
 
 [workspace.dependencies]
 rustoon-application = { path = "crates/application" }
+rustoon-cache = { path = "crates/cache" }
 rustoon-core = { path = "crates/core" }
 rustoon-domain = { path = "crates/domain" }
 rustoon-provider-demo = { path = "crates/providers/demo" }
+rustoon-reader = { path = "crates/reader" }
 rustoon-storage = { path = "crates/storage" }
 
+png = "0.18"
+proptest = "1"
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
 uniffi = "=0.33.0"

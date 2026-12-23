@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Phase 2 — reader MVP
+
+- Page ordering, tap navigation, prefetch window and progress rules in the
+  `rustoon-reader` crate, with property tests.
+- Size-bounded LRU file cache; damaged entries are evicted and rebuilt.
+- Android reader: vertical and paged modes, right-to-left, fit options, zoom and
+  pan, background choice, progress restoration and lazy page loading.
+
 ### Phase 1 — local-first foundation
 
 - Domain model with validated, provider-scoped identifiers.

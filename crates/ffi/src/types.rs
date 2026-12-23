@@ -120,3 +120,77 @@ impl From<core::ReadingProgress> for Progress {
         }
     }
 }
+
+/// Declares an FFI mirror of a domain enum, with conversions both ways.
+macro_rules! mirrored_enum {
+    ($name:ident { $($variant:ident),+ }) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+        pub enum $name {
+            $($variant),+
+        }
+
+        impl From<core::$name> for $name {
+            fn from(value: core::$name) -> Self {
+                match value {
+                    $(core::$name::$variant => Self::$variant),+
+                }
+            }
+        }
+
+        impl From<$name> for core::$name {
+            fn from(value: $name) -> Self {
+                match value {
+                    $($name::$variant => Self::$variant),+
+                }
+            }
+        }
+    };
+}
+
+mirrored_enum!(ReadingMode {
+    Vertical,
+    Horizontal
+});
+mirrored_enum!(ReadingDirection {
+    LeftToRight,
+    RightToLeft
+});
+mirrored_enum!(FitMode {
+    Width,
+    Height,
+    Screen
+});
+mirrored_enum!(Background { Black, Gray, White });
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ReaderSettings {
+    pub mode: ReadingMode,
+    pub direction: ReadingDirection,
+    pub fit: FitMode,
+    pub background: Background,
+    pub keep_screen_on: bool,
+}
+
+impl From<core::ReaderSettings> for ReaderSettings {
+    fn from(s: core::ReaderSettings) -> Self {
+        Self {
+            mode: s.mode.into(),
+            direction: s.direction.into(),
+            fit: s.fit.into(),
+            background: s.background.into(),
+            keep_screen_on: s.keep_screen_on,
+        }
+    }
+}
+
+impl From<ReaderSettings> for core::ReaderSettings {
+    fn from(s: ReaderSettings) -> Self {
+        Self {
+            mode: s.mode.into(),
+            direction: s.direction.into(),
+            fit: s.fit.into(),
+            background: s.background.into(),
+            keep_screen_on: s.keep_screen_on,
+        }
+    }
+}

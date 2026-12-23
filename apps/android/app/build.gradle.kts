@@ -40,6 +40,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
 
     // Required by the UniFFI generated Kotlin bindings.
     implementation("net.java.dev.jna:jna:5.17.0@aar")

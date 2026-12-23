@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use rustoon_core::{Rustoon, SourceId};
 
-use crate::types::{ApiError, ChapterInfo, ContentInfo, ContentRef, Progress};
+use crate::types::{ApiError, ChapterInfo, ContentInfo, ContentRef, Progress, ReaderSettings};
 
 /// The application as seen by Kotlin and Swift. Every method does disk work,
 /// so call it off the UI thread.
@@ -15,8 +15,8 @@ pub struct RustoonCore {
 #[uniffi::export]
 impl RustoonCore {
     #[uniffi::constructor]
-    pub fn open(data_dir: String) -> Result<Arc<Self>, ApiError> {
-        let app = Rustoon::open(&PathBuf::from(data_dir))?;
+    pub fn open(data_dir: String, cache_dir: String) -> Result<Arc<Self>, ApiError> {
+        let app = Rustoon::open(&PathBuf::from(data_dir), &PathBuf::from(cache_dir))?;
         Ok(Arc::new(Self { app }))
     }
 
@@ -80,6 +80,62 @@ impl RustoonCore {
             .reader
             .progress(&content.key()?, &SourceId::new(chapter_id)?)?;
         Ok(progress.map(Into::into))
+    }
+
+    pub fn page_count(&self, content: ContentRef, chapter_id: String) -> Result<u32, ApiError> {
+        let pages = self
+            .app
+            .pages(&content.key()?, &SourceId::new(chapter_id)?)?;
+        Ok(u32::try_from(pages.len()).unwrap_or(u32::MAX))
+    }
+
+    /// Path of the page image inside the cache folder given to `open`.
+    pub fn page_file(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+        index: u32,
+    ) -> Result<String, ApiError> {
+        let path = self
+            .app
+            .page_file(&content.key()?, &SourceId::new(chapter_id)?, index)?;
+        Ok(path.to_string_lossy().into_owned())
+    }
+
+    pub fn discard_page_file(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+        index: u32,
+    ) -> Result<(), ApiError> {
+        self.app
+            .discard_page_file(&content.key()?, &SourceId::new(chapter_id)?, index)?;
+        Ok(())
+    }
+
+    pub fn cover_file(&self, content: ContentRef) -> Result<Option<String>, ApiError> {
+        let path = self.app.cover_file(&content.key()?)?;
+        Ok(path.map(|p| p.to_string_lossy().into_owned()))
+    }
+
+    pub fn adjacent_chapter(
+        &self,
+        content: ContentRef,
+        chapter_id: String,
+        delta: i32,
+    ) -> Result<Option<String>, ApiError> {
+        let chapters = self.app.chapters(&content.key()?)?;
+        let found = rustoon_core::adjacent_chapter(&chapters, &SourceId::new(chapter_id)?, delta);
+        Ok(found.map(Into::into))
+    }
+
+    pub fn reader_settings(&self) -> Result<ReaderSettings, ApiError> {
+        Ok(self.app.settings.reader()?.into())
+    }
+
+    pub fn save_reader_settings(&self, settings: ReaderSettings) -> Result<(), ApiError> {
+        self.app.settings.save_reader(&settings.into())?;
+        Ok(())
     }
 
     pub fn latest_progress(&self, content: ContentRef) -> Result<Option<Progress>, ApiError> {

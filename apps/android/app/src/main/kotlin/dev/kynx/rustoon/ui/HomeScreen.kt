@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -20,6 +21,7 @@ import dev.kynx.rustoon.core.ContentInfo
 import dev.kynx.rustoon.core.ContentRef
 import dev.kynx.rustoon.data.RustoonRepository
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(repository: RustoonRepository, onOpen: (ContentRef) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }

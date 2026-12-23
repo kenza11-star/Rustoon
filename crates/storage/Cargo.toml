@@ -7,6 +7,7 @@ rust-version.workspace = true
 
 [dependencies]
 rusqlite.workspace = true
+rustoon-cache.workspace = true
 rustoon-application.workspace = true
 rustoon-domain.workspace = true
 serde_json.workspace = true

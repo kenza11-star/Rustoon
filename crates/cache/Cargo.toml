@@ -1,0 +1,13 @@
+[package]
+name = "rustoon-cache"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoon-domain.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
