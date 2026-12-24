@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Phase 5 — desktop, web and iOS
+
+- Desktop (GPUI): browse, search, library, history, details, settings and a
+  reader with keyboard and mouse navigation; scripted smoke test.
+- GPUI web spike: it renders, but offers no accessible content and is large, so
+  the web app is a separate DOM front end over the shared crates.
+- Web app: library, history, bookmarks and progress in local storage, with a
+  test that compares that store with the SQLite one; browser smoke test.
+- iOS: SwiftUI app, bridge tests and build script. Not yet compiled.
+- One table of reader navigation cases, run by every platform's tests.
+
 ### Phase 4 — Android MVP polish
 
 - Home (continue reading), Library, Browse, History, Settings, Sources and

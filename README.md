@@ -12,6 +12,8 @@ Rustoon hosts no content and only integrates sources that permit it.
 | `crates/` | Shared Rust core |
 | `apps/android` | Kotlin + Jetpack Compose app |
 | `apps/desktop` | GPUI desktop app |
+| `apps/web` | DOM web app over the shared Rust logic (WebAssembly) |
+| `apps/ios` | SwiftUI app (not yet compiled) |
 | `experiments/web-spike` | GPUI in the browser, feasibility only |
 
 ## Build
@@ -20,6 +22,11 @@ Rustoon hosts no content and only integrates sources that permit it.
 bash tools/check-workspace.sh   # fmt, clippy, tests
 bash tools/build-android.sh     # see apps/android/README.md
 cd apps/desktop && cargo run    # Linux needs the X11/Wayland/Vulkan dev packages
+bash tools/build-web.sh         # see apps/web/README.md
+bash tools/build-ios.sh         # macOS only, see apps/ios/README.md
 ```
+
+What has and has not been verified on each platform is in
+[docs/platform-status.md](docs/platform-status.md).
 
 CI is configured to build each target and write its logs to the `ci-logs` branch. It has not run yet.
