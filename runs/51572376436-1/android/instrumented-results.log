@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-24T11:18:47" hostname="localhost">
+  <testsuite name="dev.kynx.rustoon.LibraryFlowTest" tests="3" failures="0" errors="0" skipped="0" time="9.601" timestamp="2026-12-24T11:18:47" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="rustCoreAnswers" classname="dev.kynx.rustoon.LibraryFlowTest" time="2.062" />
+    <testcase name="fixtureTitleCanBeAddedToTheLibrary" classname="dev.kynx.rustoon.LibraryFlowTest" time="4.389" />
+    <testcase name="aSampleChapterOpensOnItsFirstPage" classname="dev.kynx.rustoon.LibraryFlowTest" time="3.150" />
+  </testsuite>
+  <testsuite name="dev.kynx.rustoon.RealSourceFlowTest" tests="1" failures="0" errors="0" skipped="0" time="19.965" timestamp="2026-12-24T11:18:47" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aRealComicCanBeBrowsedAndRead" classname="dev.kynx.rustoon.RealSourceFlowTest" time="19.965" />
+  </testsuite>
+</testsuites>
