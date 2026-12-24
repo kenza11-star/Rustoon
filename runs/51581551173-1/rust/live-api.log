@@ -1,0 +1,115 @@
+   Compiling serde_core v1.0.230
+   Compiling futures-io v0.3.34
+   Compiling serde_json v1.0.157
+   Compiling futures-util v0.3.34
+   Compiling serde v1.0.230
+   Compiling rustoon-domain v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/domain)
+   Compiling hyper-util v0.1.22
+   Compiling tower v0.5.3
+   Compiling rustoon-provider-api v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_api)
+   Compiling tower-http v0.6.11
+   Compiling serde_urlencoded v0.7.1
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling rustoon-application v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/application)
+   Compiling rustoon-cache v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/cache)
+   Compiling assert-json-diff v2.0.2
+   Compiling hyper-rustls v0.27.11
+   Compiling rustoon-storage v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/storage)
+   Compiling reqwest v0.12.28
+   Compiling wiremock v0.6.5
+   Compiling rustoon-provider-manager v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_manager)
+   Compiling rustoon-provider-demo v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/demo)
+   Compiling rustoon-reader v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/reader)
+   Compiling rustoon-network v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/network)
+   Compiling rustoon-provider-peppercarrot v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/peppercarrot)
+   Compiling rustoon-provider-commons v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/commons)
+   Compiling rustoon-core v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.91s
+     Running unittests src/lib.rs (target/debug/deps/rustoon_core-3f4e1825b9a8c7c0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests/live_sources.rs (target/debug/deps/live_sources-57e243f497ee37e7)
+
+running 1 test
+peppercarrot: 39 chapters, 5 pages read
+
+thread 'every_real_source_can_be_read' (23389) panicked at crates/core/tests/live_sources.rs:17:9:
+[SearchFailure { provider_id: ProviderId("commons"), provider_name: "Wikimedia Commons", error: ProviderUnavailable("provider returned a cover outside its hosts: thumb.wikimedia.org") }]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test every_real_source_can_be_read ... FAILED
+
+failures:
+
+failures:
+    every_real_source_can_be_read
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+error: test failed, to rerun pass `-p rustoon-core --test live_sources`
+     Running unittests src/lib.rs (target/debug/deps/rustoon_provider_commons-72db79b111d1eb02)
+
+running 1 test
+October 1905: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Little_Nemo_1905-10-15.jpg/1280px-Little_Nemo_1905-10-15.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail
+
+thread 'tests::live_api_still_matches' (23393) panicked at crates/providers/commons/src/lib.rs:436:62:
+called `Result::unwrap()` on an `Err` value: NotPermitted("address outside the allow list")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test tests::live_api_still_matches ... FAILED
+
+failures:
+
+failures:
+    tests::live_api_still_matches
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `-p rustoon-provider-commons --lib`
+     Running unittests src/lib.rs (target/debug/deps/rustoon_provider_peppercarrot-93b2f8842edc3304)
+
+running 1 test
+41636 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg
+443436 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P01.jpg
+447834 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P02.jpg
+303549 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P03.jpg
+1260 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P04.jpg
+41780 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg
+441493 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01P01.jpg
+446818 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01P02.jpg
+302390 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01P03.jpg
+1258 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01P04.jpg
+241149 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+240481 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/id_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+239895 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/fr_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+51059 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/es_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+239480 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/de_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+237708 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/ja_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+240818 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/pt_Pepper-and-Carrot_by-David-Revoy_E01.jpg
+test tests::live_api_still_matches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.50s
+
+   Doc-tests rustoon_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rustoon_provider_commons
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rustoon_provider_peppercarrot
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 2 targets failed:
+    `-p rustoon-core --test live_sources`
+    `-p rustoon-provider-commons --lib`
