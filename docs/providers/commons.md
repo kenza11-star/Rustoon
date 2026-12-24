@@ -13,6 +13,9 @@ the code, not a search of Commons:
 | --- | --- |
 | Little Nemo in Slumberland (1905), Winsor McCay (1869–1934) | `Little Nemo 1905-10-15`, `-11-12`, `-11-26`, `-12-24`, `-12-31` |
 
+Requests go to `commons.wikimedia.org` (API), `upload.wikimedia.org` and
+`thumb.wikimedia.org` (pictures) only.
+
 ## Permission
 
 Public domain. The app asks Commons for each file's `LicenseShortName` and

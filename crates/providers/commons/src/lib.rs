@@ -23,7 +23,12 @@ use tokio::sync::Mutex;
 
 pub const PROVIDER_ID: &str = "commons";
 const API_URL: &str = "https://commons.wikimedia.org/w/api.php";
-const HOSTS: [&str; 2] = ["commons.wikimedia.org", "upload.wikimedia.org"];
+/// The API, the originals and the thumbnails each have their own host.
+const HOSTS: [&str; 3] = [
+    "commons.wikimedia.org",
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org",
+];
 /// One of the thumbnail widths Wikimedia serves.
 const WIDTH: u32 = 1280;
 const TTL: Duration = Duration::from_secs(30 * 60);
@@ -111,6 +116,7 @@ pub struct Commons {
     manifest: ProviderManifest,
     http: HttpClient,
     api_url: String,
+    policy: NetworkPolicy,
     files: Mutex<Option<(Instant, Files)>>,
 }
 
@@ -159,7 +165,8 @@ impl Commons {
         };
         Ok(Self {
             manifest,
-            http: HttpClient::new(policy)?,
+            http: HttpClient::new(policy.clone())?,
+            policy,
             api_url: api_url.to_owned(),
             files: Mutex::new(None),
         })
@@ -243,7 +250,8 @@ impl Provider for Commons {
         &self.manifest
     }
 
-    /// Healthy means every listed file exists and is still public domain.
+    /// Healthy means every listed file exists, is still public domain and is
+    /// served from an address the app may request.
     async fn health_check(&self) -> Result<()> {
         let files = self.fetch().await?;
         let missing = all_files().filter(|f| !files.contains_key(*f)).count();
@@ -251,6 +259,11 @@ impl Provider for Commons {
             return Err(CoreError::ProviderUnavailable(format!(
                 "{missing} files are missing or no longer marked public domain"
             )));
+        }
+        if files.values().any(|url| self.policy.parse(url).is_err()) {
+            return Err(CoreError::ProviderUnavailable(
+                "pictures are served from a host the app does not allow".into(),
+            ));
         }
         Ok(())
     }
@@ -409,6 +422,21 @@ mod tests {
             .unwrap();
         assert!(pages.is_empty());
         assert!(provider.health_check().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn pictures_on_an_unlisted_host_make_the_source_unhealthy() {
+        let (server, _) = setup(|_| "Public domain").await;
+        // Same answers, but the policy no longer covers the picture addresses.
+        let mut policy = NetworkPolicy::for_hosts(["localhost"]);
+        policy.allow_http_loopback = true;
+        policy.min_request_interval = Duration::ZERO;
+        let api = server.uri().replace("127.0.0.1", "localhost");
+        let provider = Commons::with_policy(&api, policy).unwrap();
+        assert!(matches!(
+            provider.health_check().await,
+            Err(CoreError::ProviderUnavailable(_))
+        ));
     }
 
     #[tokio::test]
