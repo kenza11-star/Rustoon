@@ -1,0 +1,22 @@
+   Compiling tempfile v3.27.0
+   Compiling rustoon-desktop v0.1.0 (/home/runner/work/Rustoon/Rustoon/apps/desktop)
+warning: unused dependency `tempfile`
+  --> Cargo.toml:18:1
+   |
+18 | tempfile = "3"
+   | ^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `tempfile`
+warning: `rustoon-desktop` (manifest) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.22s
+     Running unittests src/main.rs (target/debug/build/rustoon-desktop/c403e0f6828e46bd/out/rustoon_desktop-c403e0f6828e46bd)
+
+running 4 tests
+test state::tests::arrows_mirror_right_to_left_but_space_does_not ... ok
+test state::tests::pages_fit_the_window ... ok
+test state::tests::navigation_keeps_a_root ... ok
+test state::tests::shared_behaviour_cases ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
