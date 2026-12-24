@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-24T12:17:43" hostname="localhost">
+  <testsuite name="dev.kynx.rustoon.LibraryFlowTest" tests="3" failures="0" errors="0" skipped="0" time="7.721" timestamp="2026-12-24T12:17:43" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="rustCoreAnswers" classname="dev.kynx.rustoon.LibraryFlowTest" time="2.038" />
+    <testcase name="fixtureTitleCanBeAddedToTheLibrary" classname="dev.kynx.rustoon.LibraryFlowTest" time="3.104" />
+    <testcase name="aSampleChapterOpensOnItsFirstPage" classname="dev.kynx.rustoon.LibraryFlowTest" time="2.579" />
+  </testsuite>
+  <testsuite name="dev.kynx.rustoon.RealSourceFlowTest" tests="3" failures="1" errors="0" skipped="0" time="121.676" timestamp="2026-12-24T12:17:43" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="theSourceManagerChecksAndSwitchesRealSources" classname="dev.kynx.rustoon.RealSourceFlowTest" time="9.694" />
+    <testcase name="aRealComicCanBeBrowsedAndRead" classname="dev.kynx.rustoon.RealSourceFlowTest" time="19.798" />
+    <testcase name="aPublicDomainStripCanBeRead" classname="dev.kynx.rustoon.RealSourceFlowTest" time="92.184">
+      <failure>androidx.compose.ui.test.ComposeTimeoutException: Condition (at least one node matches (Text + InputText + EditableText contains 'Little Nemo in Slumberland (1905)' (ignoreCase: false))) still not satisfied after 90000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:1017)
+	at androidx.compose.ui.test.ComposeUiTestKt.waitUntilAtLeastOneExists(ComposeUiTest.kt:362)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntilAtLeastOneExists(AndroidComposeTestRule.android.kt:568)
+	at androidx.compose.ui.test.junit4.ComposeTestRule.waitUntilAtLeastOneExists$default(ComposeTestRule.jvmAndAndroid.kt:313)
+	at dev.kynx.rustoon.RealSourceFlowTest.await(RealSourceFlowTest.kt:148)
+	at dev.kynx.rustoon.RealSourceFlowTest.aPublicDomainStripCanBeRead(RealSourceFlowTest.kt:67)
+</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
