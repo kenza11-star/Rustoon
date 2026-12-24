@@ -6,9 +6,27 @@ None of these is production ready. "Verified" means the command was run and
 passed, locally or in CI (logs are on the `ci-logs` branch). Nothing has run on
 a physical device.
 
+## Phase 6 acceptance: a real source
+
+Phase 6 is not complete on UI and reader behaviour with sample data alone. At
+least one real, legal source must load its catalog, open title details and a
+chapter, and show the pages in the reader.
+
+| Platform | Real source (Pepper&Carrot, CC BY 4.0) |
+| --- | --- |
+| Android | Met on an API 34 emulator in CI: `RealSourceFlowTest`, run at `496658a` |
+| Desktop | Source is included; this path has not been tested against the live site |
+| iOS | Source is included; this path has not been tested against the live site |
+| Web | Not met: sample source only |
+
+CI also downloads every page of episode 1 in English and Indonesian, and every
+catalog cover, from the live site.
+
+## Build and test state
+
 | Platform | State | Verified | Not verified |
 | --- | --- | --- | --- |
-| Shared Rust core | Implemented | fmt, clippy, unit and integration tests; one live Pepper&Carrot API test in CI | Other live API calls |
+| Shared Rust core | Implemented | fmt, clippy, unit and integration tests; live Pepper&Carrot test in CI | Other episodes and languages |
 | Android | Implemented | Debug APK build, unit tests, instrumented tests and app launch on an API 34 emulator, lint with no errors (CI) | Any physical device, Android 8 to 13, release build |
 | Desktop | Implemented, Linux | Pinned Rust 1.100 build, fmt, clippy, unit tests, scripted run on a virtual X display (CI) | Wayland, macOS, Windows, a real GPU |
 | Web | Implemented, sample source only | Build, parity and unit tests, smoke test in headless Chromium at desktop and Pixel 7 sizes | Other browsers, real phones, deployment |
