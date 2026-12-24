@@ -188,7 +188,13 @@ private fun ProviderCard(
                 modifier = Modifier.semantics { contentDescription = "Use ${provider.name}" },
             )
         }
-        Text("Status: $state · $health")
+        // Names the source, so screen readers can tell the status lines apart.
+        Text(
+            "Status: $state · $health",
+            modifier = Modifier.semantics {
+                contentDescription = "${provider.name} status: $state · $health"
+            },
+        )
         Text(
             "${kindName(provider.kind)} · " +
                 provider.categories.joinToString { categoryName(it) },

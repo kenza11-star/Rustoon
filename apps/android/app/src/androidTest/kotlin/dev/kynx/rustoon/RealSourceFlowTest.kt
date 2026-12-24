@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,7 +16,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.kynx.rustoon.core.ContentRef
+import dev.kynx.rustoon.core.SourceHealth
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -96,27 +99,30 @@ class RealSourceFlowTest {
         compose.onNodeWithText("Manage sources").performScrollTo().performClick()
         await(hasContentDescription("Use Rustoon samples"))
 
-        for (name in listOf(SOURCE, "Wikimedia Commons")) {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+            .applicationContext as RustoonApp
+        val sources = listOf("peppercarrot" to SOURCE, "commons" to "Wikimedia Commons")
+        for ((id, name) in sources) {
             val check = hasContentDescription("Check $name")
             scrollTo(check)
             compose.onNode(check).performClick()
-            // The card is rebuilt with the answer from the live site.
+            // The button is enabled again once the live site has answered.
             compose.waitUntil(90_000) {
-                compose.onAllNodes(hasText("Status: On · Healthy"))
-                    .fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(check and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
-            screenshot("manager-health-${if (name == SOURCE) 1 else 2}")
+            await(hasContentDescription("$name status: On · Healthy"))
+            val checked = runBlocking { app.repository.checkProvider(id) }
+            assertEquals(SourceHealth.Healthy, checked.health)
+            screenshot("manager-health-$id")
         }
 
         val use = hasContentDescription("Use Wikimedia Commons")
+        val off = hasContentDescription("Wikimedia Commons status: Off", substring = true)
         scrollTo(use)
         compose.onNode(use).performClick()
-        await(hasText("Status: Off", substring = true))
+        await(off)
         compose.onNode(use).performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("Status: Off", substring = true))
-                .fetchSemanticsNodes().isEmpty()
-        }
+        compose.waitUntil(10_000) { compose.onAllNodes(off).fetchSemanticsNodes().isEmpty() }
 
         scrollTo(hasContentDescription("Open WEBTOON website"))
         screenshot("manager-linked")
