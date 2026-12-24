@@ -1,0 +1,46 @@
+   Compiling serde_core v1.0.230
+   Compiling futures-io v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling serde_json v1.0.157
+   Compiling futures-util v0.3.34
+   Compiling bitflags v2.13.2
+   Compiling indexmap v2.15.0
+   Compiling h2 v0.4.21
+   Compiling serde v1.0.230
+   Compiling rustoon-domain v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/domain)
+   Compiling tower v0.5.3
+   Compiling serde_urlencoded v0.7.1
+   Compiling futures-executor v0.3.34
+   Compiling rustoon-provider-api v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_api)
+   Compiling tower-http v0.6.11
+   Compiling futures v0.3.34
+   Compiling assert-json-diff v2.0.2
+   Compiling hyper v1.13.1
+   Compiling hyper-util v0.1.22
+   Compiling hyper-rustls v0.27.11
+   Compiling wiremock v0.6.5
+   Compiling reqwest v0.12.28
+   Compiling rustoon-network v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/network)
+   Compiling rustoon-provider-peppercarrot v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/peppercarrot)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.57s
+     Running unittests src/lib.rs (target/debug/deps/rustoon_provider_peppercarrot-d8b67f09d5ac818f)
+
+running 1 test
+page 0: 41636 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P00.jpg
+page 1: 443436 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P01.jpg
+page 2: 447834 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P02.jpg
+page 3: 303549 bytes from https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/en_Pepper-and-Carrot_by-David-Revoy_E01P03.jpg
+
+thread 'tests::live_api_still_matches' (20529) panicked at crates/providers/peppercarrot/src/lib.rs:369:13:
+page 4 is tiny
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test tests::live_api_still_matches ... FAILED
+
+failures:
+
+failures:
+    tests::live_api_still_matches
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.32s
+
+error: test failed, to rerun pass `-p rustoon-provider-peppercarrot --lib`

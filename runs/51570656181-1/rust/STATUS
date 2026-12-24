@@ -1,0 +1,4 @@
+job=rust
+status=failure
+commit=0e88cb1ca4300a1bfdf04be0f24fc4419760c696
+run=51570656181
