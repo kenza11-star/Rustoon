@@ -1,5 +1,8 @@
 [bindings.kotlin]
 package_name = "dev.kynx.rustoon.core"
+# The default output calls java.lang.ref APIs that need Android API 28 and 33,
+# above the app's minSdk of 26. This selects JNA's cleaner instead.
+java_8_compatible = true
 
 [bindings.swift]
 module_name = "RustoonCore"

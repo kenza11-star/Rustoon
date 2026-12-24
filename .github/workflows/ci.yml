@@ -81,7 +81,12 @@ jobs:
       - name: Android lint (informational)
         continue-on-error: true
         working-directory: apps/android
-        run: gradle --no-daemon --console=plain lintDebug 2>&1 | tee ../../ci-out/lint.log
+        run: |
+          status=0
+          gradle --no-daemon --console=plain lintDebug 2>&1 | tee ../../ci-out/lint.log || status=$?
+          cat app/build/intermediates/lint_intermediate_text_report/debug/*/lint-results-debug.txt \
+            > ../../ci-out/lint-report.log || true
+          exit "$status"
       - uses: actions/upload-artifact@v4
         with:
           name: rustoon-debug-apk
