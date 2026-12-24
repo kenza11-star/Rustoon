@@ -2,9 +2,8 @@
 
 SwiftUI over the Rust core through UniFFI.
 
-**Status: written but never compiled or run.** It was developed without macOS.
-The Swift sources were syntax-checked only; the `ios` CI job is the first real
-build.
+**Status: builds and passes its 3 tests on the iOS simulator in CI.** It was
+developed without macOS, so the UI has not been checked by hand or on a device.
 
 ## Build (macOS with Xcode 16 or newer)
 

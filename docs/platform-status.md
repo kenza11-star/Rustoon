@@ -3,21 +3,22 @@
 See also the [security review](security-review.md).
 
 None of these is production ready. "Verified" means the command was run and
-passed; nothing has run on a physical device, and CI has not run.
+passed, locally or in CI (logs are on the `ci-logs` branch). Nothing has run on
+a physical device.
 
 | Platform | State | Verified | Not verified |
 | --- | --- | --- | --- |
-| Shared Rust core | Implemented | fmt, clippy, unit and integration tests | The live Pepper&Carrot API from this code |
-| Android | Implemented | Data layer and Kotlin bindings run on a desktop JVM; Kotlin syntax; XML | Compose compile, APK, unit and instrumented tests, lint, any device |
-| Desktop | Implemented, Linux | Build (with the workaround below), clippy, unit tests, scripted run on a virtual X display | The pinned Rust 1.100 toolchain, Wayland, macOS, Windows, a real GPU |
+| Shared Rust core | Implemented | fmt, clippy, unit and integration tests; one live Pepper&Carrot API test in CI | Other live API calls |
+| Android | Implemented | Debug APK build, unit tests, instrumented tests and app launch on an API 34 emulator, lint with no errors (CI) | Any physical device, Android 8 to 13, release build |
+| Desktop | Implemented, Linux | Pinned Rust 1.100 build, fmt, clippy, unit tests, scripted run on a virtual X display (CI) | Wayland, macOS, Windows, a real GPU |
 | Web | Implemented, sample source only | Build, parity and unit tests, smoke test in headless Chromium at desktop and Pixel 7 sizes | Other browsers, real phones, deployment |
-| iOS | Written only | Swift syntax parse; Swift bindings generate | Compilation, tests, simulator, device |
+| iOS | Implemented | Build and 3 unit tests on the iOS simulator (CI) | UI behaviour, any physical device, signing |
 
-## Desktop toolchain workaround
+## Desktop toolchain
 
 `apps/desktop` pins Rust 1.100 because GPUI 0.3.0 uses features newer than the
-workspace's 1.97. That toolchain could not be downloaded in the development
-environment, so desktop checks ran on 1.97 with:
+workspace's 1.97. CI builds with that toolchain. Where it cannot be downloaded,
+1.97 works with:
 
 ```bash
 RUSTC_BOOTSTRAP=1 RUSTFLAGS="-Zcrate-attr=feature(trim_prefix_suffix,drop_guard)"

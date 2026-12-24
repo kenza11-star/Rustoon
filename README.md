@@ -13,7 +13,7 @@ Rustoon hosts no content and only integrates sources that permit it.
 | `apps/android` | Kotlin + Jetpack Compose app |
 | `apps/desktop` | GPUI desktop app |
 | `apps/web` | DOM web app over the shared Rust logic (WebAssembly) |
-| `apps/ios` | SwiftUI app (not yet compiled) |
+| `apps/ios` | SwiftUI app (built and tested on the simulator in CI only) |
 | `docs/` | Status, sync design, provider lifecycle, security review |
 | `experiments/` | Web spike, sandboxed provider lab, Rattle lab (empty) |
 
@@ -30,4 +30,4 @@ bash tools/build-ios.sh         # macOS only, see apps/ios/README.md
 What has and has not been verified on each platform is in
 [docs/platform-status.md](docs/platform-status.md).
 
-CI is configured to build each target and write its logs to the `ci-logs` branch. It has not run yet.
+CI builds each target and writes its logs to the `ci-logs` branch.
