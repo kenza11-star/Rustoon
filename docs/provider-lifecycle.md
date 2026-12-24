@@ -7,6 +7,8 @@ be is in [provider-policy.md](provider-policy.md).
 | State | What happens | Tested in |
 | --- | --- | --- |
 | Registered | The manifest is validated; duplicates are refused | `provider_manager` |
+| Built for another provider API | Not loaded; listed with the reason | `core` |
+| Health checked | The source is asked directly; the last outcome is shown until the app closes | `provider_manager`, `core` |
 | Enabled (default) | Calls run with a deadline; a panic or bad data affects only that call | `provider_manager` |
 | Unreachable | Stored details, chapters, page lists and cached pages still work | `core` |
 | Switched off by the user | No requests are made; stored data stays readable | `core` |

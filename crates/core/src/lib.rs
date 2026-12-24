@@ -1,6 +1,7 @@
 //! Composition root: wires storage, providers and use cases together.
 //! The mobile facade and the desktop app both build on this type.
 
+mod links;
 mod offline;
 
 use std::path::{Path, PathBuf};
@@ -12,17 +13,19 @@ use rustoon_application::{
     SettingsService,
 };
 use rustoon_cache::{FileCache, cache_key};
-use rustoon_provider_api::Provider;
+use rustoon_provider_api::{Provider, ProviderManifest};
 use rustoon_provider_manager::ProviderManager;
 use rustoon_storage::Database;
 
+pub use links::{LinkedSource, linked_sources};
 pub use rustoon_application::{DownloadJob, RestoreSummary};
 pub use rustoon_domain::{
     Background, Bookmark, Chapter, Content, ContentKey, CoreError, FitMode, LibraryEntry, License,
     PageRef, PageSource, ProviderId, ReaderSettings, ReadingDirection, ReadingMode,
     ReadingProgress, Result, SourceId,
 };
-pub use rustoon_provider_manager::{SearchFailure, SearchOutcome};
+pub use rustoon_provider_api::{Capability, ContentCategory, PROVIDER_API_VERSION, SourceKind};
+pub use rustoon_provider_manager::{Health, SearchFailure, SearchOutcome};
 pub use rustoon_reader::{Side, Step, adjacent_chapter, prefetch_window, step};
 
 /// Upper bound for cached page images.
@@ -36,11 +39,40 @@ pub struct ProviderInfo {
     pub id: ProviderId,
     pub name: String,
     pub version: u32,
+    pub api_version: u32,
+    pub kind: SourceKind,
+    pub categories: Vec<ContentCategory>,
     pub languages: Vec<String>,
+    pub features: Vec<Capability>,
+    pub provenance_url: String,
     pub permission: String,
     pub permission_url: String,
     pub attribution: String,
     pub enabled: bool,
+    /// False when the provider was built for another provider API and was not
+    /// loaded.
+    pub compatible: bool,
+    pub health: Health,
+}
+
+fn info(manifest: &ProviderManifest) -> ProviderInfo {
+    ProviderInfo {
+        id: manifest.id.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version,
+        api_version: manifest.api_version,
+        kind: manifest.kind,
+        categories: manifest.categories.clone(),
+        languages: manifest.languages.clone(),
+        features: manifest.capabilities.clone(),
+        provenance_url: manifest.provenance_url.clone(),
+        permission: manifest.permission.clone(),
+        permission_url: manifest.permission_url.clone(),
+        attribution: manifest.attribution.clone(),
+        enabled: false,
+        compatible: manifest.compatible(),
+        health: Health::Unknown,
+    }
 }
 
 /// A title in the reading history with the place to resume.
@@ -56,6 +88,8 @@ pub struct Rustoon {
     offline_dir: PathBuf,
     cache: FileCache<Database>,
     providers: ProviderManager,
+    /// Providers that were not loaded, listed so the user can see why.
+    incompatible: Vec<ProviderInfo>,
     pub library: LibraryService<Database>,
     pub reader: ReaderService<Database>,
     pub settings: SettingsService<Database>,
@@ -74,6 +108,7 @@ fn built_in_providers() -> Result<Vec<Arc<dyn Provider>>> {
     Ok(vec![
         Arc::new(rustoon_provider_demo::DemoProvider::new()),
         Arc::new(rustoon_provider_peppercarrot::PepperCarrot::new()?),
+        Arc::new(rustoon_provider_commons::Commons::new()?),
     ])
 }
 
@@ -94,13 +129,25 @@ impl Rustoon {
             .map_err(|e| CoreError::Storage(format!("cannot create the data folder: {e}")))?;
         let db = Arc::new(Database::open(&data_dir.join("rustoon.db"))?);
         let mut manager = ProviderManager::new(PROVIDER_TIMEOUT);
+        let mut incompatible = Vec::new();
         for provider in providers {
-            manager.register(provider)?;
+            let manifest = provider.manifest();
+            if manifest.compatible() {
+                manager.register(provider)?;
+            } else {
+                let mut rejected = info(manifest);
+                rejected.health = Health::Failing(CoreError::ProviderUnavailable(format!(
+                    "needs provider API {}, this app has {PROVIDER_API_VERSION}",
+                    manifest.api_version
+                )));
+                incompatible.push(rejected);
+            }
         }
         let app = Self {
             offline_dir: data_dir.join("offline"),
             cache: FileCache::open(&cache_dir.join("pages"), CACHE_QUOTA_BYTES, db.clone())?,
             providers: manager,
+            incompatible,
             library: LibraryService::new(db.clone()),
             reader: ReaderService::new(db.clone()),
             settings: SettingsService::new(db.clone()),
@@ -158,22 +205,33 @@ impl Rustoon {
         Ok(items)
     }
 
+    fn provider_info(&self, manifest: &ProviderManifest) -> Result<ProviderInfo> {
+        Ok(ProviderInfo {
+            enabled: self.db.provider_enabled(&manifest.id)?,
+            health: self.providers.health(&manifest.id),
+            ..info(manifest)
+        })
+    }
+
+    /// Every provider in the app, including any that could not be loaded.
     pub fn providers(&self) -> Result<Vec<ProviderInfo>> {
-        self.providers
+        let mut all = self
+            .providers
             .manifests()
-            .map(|m| {
-                Ok(ProviderInfo {
-                    id: m.id.clone(),
-                    name: m.name.clone(),
-                    version: m.version,
-                    languages: m.languages.clone(),
-                    permission: m.permission.clone(),
-                    permission_url: m.permission_url.clone(),
-                    attribution: m.attribution.clone(),
-                    enabled: self.db.provider_enabled(&m.id)?,
-                })
-            })
-            .collect()
+            .map(|m| self.provider_info(m))
+            .collect::<Result<Vec<_>>>()?;
+        all.extend(self.incompatible.iter().cloned());
+        Ok(all)
+    }
+
+    /// Contacts one source now. A source that is off is not contacted.
+    pub async fn check_provider(&self, id: &ProviderId) -> Result<ProviderInfo> {
+        let provider = self.providers.get(id).ok_or(CoreError::NotFound)?;
+        if !self.db.provider_enabled(id)? {
+            return Err(CoreError::NotPermitted("the source is turned off".into()));
+        }
+        self.providers.check_health(id).await?;
+        self.provider_info(provider.manifest())
     }
 
     pub fn set_provider_enabled(&self, id: &ProviderId, enabled: bool) -> Result<()> {

@@ -4635,6 +4635,7 @@ dependencies = [
  "rustoon-domain",
  "rustoon-network",
  "rustoon-provider-api",
+ "rustoon-provider-commons",
  "rustoon-provider-demo",
  "rustoon-provider-manager",
  "rustoon-provider-peppercarrot",
@@ -4679,6 +4680,19 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "rustoon-domain",
+]
+
+[[package]]
+name = "rustoon-provider-commons"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "rustoon-domain",
+ "rustoon-network",
+ "rustoon-provider-api",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

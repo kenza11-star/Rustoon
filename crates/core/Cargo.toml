@@ -12,6 +12,7 @@ rustoon-reader.workspace = true
 rustoon-domain.workspace = true
 rustoon-network.workspace = true
 rustoon-provider-api.workspace = true
+rustoon-provider-commons.workspace = true
 rustoon-provider-manager.workspace = true
 rustoon-provider-peppercarrot.workspace = true
 serde.workspace = true

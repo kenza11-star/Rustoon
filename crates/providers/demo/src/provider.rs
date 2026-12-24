@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use rustoon_domain::{Chapter, Content, CoreError, PageRef, ProviderId, Result, SourceId};
-use rustoon_provider_api::{Capability, Provider, ProviderManifest};
+use rustoon_provider_api::{
+    Capability, ContentCategory, PROVIDER_API_VERSION, Provider, ProviderManifest, SourceKind,
+};
 
 /// The offline sample provider behind the common provider contract.
 pub struct DemoProvider(ProviderManifest);
@@ -11,6 +13,10 @@ impl DemoProvider {
             id: ProviderId::new(crate::PROVIDER_ID).expect("demo identifiers are valid"),
             name: "Rustoon samples".into(),
             version: 1,
+            api_version: PROVIDER_API_VERSION,
+            kind: SourceKind::Bundled,
+            categories: vec![ContentCategory::Sample],
+            provenance_url: "https://github.com/kenza11-star/Rustoon".into(),
             languages: vec!["en".into(), "id".into()],
             capabilities: vec![
                 Capability::Search,
@@ -36,6 +42,11 @@ impl Default for DemoProvider {
 impl Provider for DemoProvider {
     fn manifest(&self) -> &ProviderManifest {
         &self.0
+    }
+
+    async fn health_check(&self) -> Result<()> {
+        // Everything is built into the app.
+        Ok(())
     }
 
     async fn search(&self, query: &str, language: Option<&str>) -> Result<Vec<Content>> {

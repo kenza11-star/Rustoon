@@ -20,8 +20,10 @@ fun main() = runBlocking {
     try {
         println("health: ${healthCheck()}")
         val first = RustoonRepository(dir.absolutePath, dir.resolve("cache").absolutePath)
-        check(first.providers().map { it.id } == listOf("demo", "peppercarrot"))
-        first.setProviderEnabled("peppercarrot", false) // no network in this test
+        check(first.providers().map { it.id } == listOf("demo", "peppercarrot", "commons"))
+        // No network in this test.
+    first.setProviderEnabled("peppercarrot", false)
+    first.setProviderEnabled("commons", false)
         val found = first.search("")
         check(found.items.size == 3 && found.failures.isEmpty()) { "browse: $found" }
         val title = found.items.first { it.reference.contentId == "paper-lighthouse" }.reference

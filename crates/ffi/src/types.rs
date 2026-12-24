@@ -195,16 +195,103 @@ impl From<ReaderSettings> for core::ReaderSettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SourceKind {
+    OfficialApi,
+    Licensed,
+    PublicDomain,
+    Authorized,
+    Bundled,
+}
+
+impl From<core::SourceKind> for SourceKind {
+    fn from(kind: core::SourceKind) -> Self {
+        match kind {
+            core::SourceKind::OfficialApi => Self::OfficialApi,
+            core::SourceKind::Licensed => Self::Licensed,
+            core::SourceKind::PublicDomain => Self::PublicDomain,
+            core::SourceKind::Authorized => Self::Authorized,
+            core::SourceKind::Bundled => Self::Bundled,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ContentCategory {
+    Manga,
+    Webtoon,
+    Webcomic,
+    ComicStrip,
+    Sample,
+}
+
+impl From<core::ContentCategory> for ContentCategory {
+    fn from(category: core::ContentCategory) -> Self {
+        match category {
+            core::ContentCategory::Manga => Self::Manga,
+            core::ContentCategory::Webtoon => Self::Webtoon,
+            core::ContentCategory::Webcomic => Self::Webcomic,
+            core::ContentCategory::ComicStrip => Self::ComicStrip,
+            core::ContentCategory::Sample => Self::Sample,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SourceFeature {
+    Search,
+    Details,
+    Chapters,
+    Pages,
+}
+
+impl From<core::Capability> for SourceFeature {
+    fn from(capability: core::Capability) -> Self {
+        match capability {
+            core::Capability::Search => Self::Search,
+            core::Capability::Details => Self::Details,
+            core::Capability::Chapters => Self::Chapters,
+            core::Capability::Pages => Self::Pages,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum SourceHealth {
+    Unknown,
+    Healthy,
+    Failing { message: String },
+}
+
+impl From<core::Health> for SourceHealth {
+    fn from(health: core::Health) -> Self {
+        match health {
+            core::Health::Unknown => Self::Unknown,
+            core::Health::Healthy => Self::Healthy,
+            core::Health::Failing(error) => Self::Failing {
+                message: error.to_string(),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ProviderInfo {
     pub id: String,
     pub name: String,
     pub version: u32,
+    pub api_version: u32,
+    pub kind: SourceKind,
+    pub categories: Vec<ContentCategory>,
     pub languages: Vec<String>,
+    pub features: Vec<SourceFeature>,
+    pub provenance_url: String,
     pub permission: String,
     pub permission_url: String,
     pub attribution: String,
     pub enabled: bool,
+    pub compatible: bool,
+    pub health: SourceHealth,
 }
 
 impl From<core::ProviderInfo> for ProviderInfo {
@@ -213,11 +300,40 @@ impl From<core::ProviderInfo> for ProviderInfo {
             id: p.id.into(),
             name: p.name,
             version: p.version,
+            api_version: p.api_version,
+            kind: p.kind.into(),
+            categories: p.categories.into_iter().map(Into::into).collect(),
             languages: p.languages,
+            features: p.features.into_iter().map(Into::into).collect(),
+            provenance_url: p.provenance_url,
             permission: p.permission,
             permission_url: p.permission_url,
             attribution: p.attribution,
             enabled: p.enabled,
+            compatible: p.compatible,
+            health: p.health.into(),
+        }
+    }
+}
+
+/// An official site the app links to and reads nothing from.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct LinkedSource {
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub languages: Vec<String>,
+    pub categories: Vec<ContentCategory>,
+}
+
+impl From<&core::LinkedSource> for LinkedSource {
+    fn from(s: &core::LinkedSource) -> Self {
+        Self {
+            id: s.id.to_owned(),
+            name: s.name.to_owned(),
+            url: s.url.to_owned(),
+            languages: s.languages.iter().map(|l| (*l).to_owned()).collect(),
+            categories: s.categories.iter().copied().map(Into::into).collect(),
         }
     }
 }

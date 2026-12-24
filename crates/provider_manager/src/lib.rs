@@ -4,4 +4,4 @@
 mod registry;
 mod validation;
 
-pub use registry::{ProviderManager, SearchFailure, SearchOutcome};
+pub use registry::{Health, ProviderManager, SearchFailure, SearchOutcome};

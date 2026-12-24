@@ -1,0 +1,18 @@
+[package]
+name = "rustoon-provider-commons"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoon-domain.workspace = true
+rustoon-network.workspace = true
+rustoon-provider-api.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true

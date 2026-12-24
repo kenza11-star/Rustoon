@@ -82,6 +82,10 @@ impl Flaky {
                 id: ProviderId::new("flaky").unwrap(),
                 name: "Flaky".into(),
                 version: 1,
+                api_version: PROVIDER_API_VERSION,
+                kind: SourceKind::Authorized,
+                categories: vec![ContentCategory::Sample],
+                provenance_url: "https://flaky.test/api".into(),
                 languages: vec!["en".into()],
                 capabilities: vec![
                     Capability::Search,
@@ -128,6 +132,9 @@ impl Flaky {
 impl Provider for Flaky {
     fn manifest(&self) -> &ProviderManifest {
         &self.manifest
+    }
+    async fn health_check(&self) -> Result<()> {
+        self.check()
     }
     async fn search(&self, _: &str, _: Option<&str>) -> Result<Vec<Content>> {
         self.check()?;
@@ -352,4 +359,90 @@ async fn a_provider_update_refetches_page_lists_but_keeps_downloads() {
     let app = Rustoon::open_with(&dir.path().join("data"), &cache, Vec::new()).unwrap();
     assert_eq!(app.content(&key).unwrap().key, key);
     assert!(app.pages(&key, &kept).await.is_ok());
+}
+
+#[tokio::test]
+async fn source_health_and_compatibility_are_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let flaky = Arc::new(Flaky::new());
+    let mut old = Flaky::new();
+    old.manifest.id = ProviderId::new("too-new").unwrap();
+    old.manifest.api_version = PROVIDER_API_VERSION + 1;
+    let app =
+        Rustoon::open_with(dir.path(), dir.path(), vec![flaky.clone(), Arc::new(old)]).unwrap();
+
+    let list = app.providers().unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list[0].compatible && list[0].health == Health::Unknown);
+    assert!(!list[1].compatible && !list[1].enabled);
+    assert!(matches!(list[1].health, Health::Failing(_)));
+
+    let id = list[0].id.clone();
+    assert_eq!(
+        app.check_provider(&id).await.unwrap().health,
+        Health::Healthy
+    );
+    flaky.online.store(false, Ordering::SeqCst);
+    let health = app.check_provider(&id).await.unwrap().health;
+    assert!(matches!(health, Health::Failing(_)));
+
+    app.set_provider_enabled(&id, false).unwrap();
+    assert!(matches!(
+        app.check_provider(&id).await,
+        Err(CoreError::NotPermitted(_))
+    ));
+}
+
+/// Every built-in source must say where its content comes from, why it may be
+/// shown, what it can do and how that was tested.
+#[test]
+fn every_built_in_source_is_documented() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/providers");
+    for provider in built_in_providers().unwrap() {
+        let manifest = provider.manifest();
+        manifest.validate().unwrap();
+        let path = docs.join(format!("{}.md", manifest.id.as_str()));
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("missing {}", path.display()));
+        for section in ["Provenance", "Permission", "Features", "Test evidence"] {
+            assert!(
+                text.contains(&format!("## {section}")),
+                "{} lacks {section}",
+                path.display()
+            );
+        }
+        assert!(
+            text.contains(&manifest.permission_url),
+            "{}",
+            path.display()
+        );
+    }
+    let linked = std::fs::read_to_string(docs.join("linked-sources.md")).unwrap();
+    for source in linked_sources() {
+        assert!(
+            linked.contains(source.url),
+            "{} is undocumented",
+            source.name
+        );
+    }
+}
+
+#[test]
+fn linked_sources_are_links_only() {
+    let loaded: Vec<_> = built_in_providers()
+        .unwrap()
+        .iter()
+        .map(|p| p.manifest().clone())
+        .collect();
+    for source in linked_sources() {
+        assert!(source.url.starts_with("https://"));
+        let host = source.url.trim_start_matches("https://");
+        let host = host.split('/').next().unwrap();
+        assert!(
+            loaded
+                .iter()
+                .all(|m| !m.allowed_hosts.iter().any(|h| h == host)),
+            "no provider may request {host}"
+        );
+    }
 }

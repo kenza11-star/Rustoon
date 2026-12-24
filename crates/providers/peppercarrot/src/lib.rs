@@ -12,7 +12,9 @@ use rustoon_domain::{
     SourceId,
 };
 use rustoon_network::{HttpClient, NetworkPolicy};
-use rustoon_provider_api::{Capability, Provider, ProviderManifest};
+use rustoon_provider_api::{
+    Capability, ContentCategory, PROVIDER_API_VERSION, Provider, ProviderManifest, SourceKind,
+};
 use serde::Deserialize;
 use tokio::sync::Mutex;
 
@@ -67,6 +69,10 @@ impl PepperCarrot {
             id: ProviderId::new(PROVIDER_ID)?,
             name: "Pepper&Carrot".into(),
             version: 1,
+            api_version: PROVIDER_API_VERSION,
+            kind: SourceKind::OfficialApi,
+            categories: vec![ContentCategory::Webcomic],
+            provenance_url: "https://www.peppercarrot.com/en/documentation/130_API.html".into(),
             languages: LANGUAGES.map(str::to_owned).to_vec(),
             capabilities: vec![
                 Capability::Search,
@@ -94,14 +100,17 @@ impl PepperCarrot {
         {
             return Ok(episodes.clone());
         }
-        let url = format!("{}/episodes.json", self.base_url);
-        let body = self.http.get_bytes(&url, MAX_INDEX_BYTES).await?;
-        let episodes: Vec<Episode> = serde_json::from_slice(&body).map_err(|_| {
-            CoreError::ProviderUnavailable("the episode list has an unknown format".into())
-        })?;
-        let episodes = Arc::new(episodes);
+        let episodes = Arc::new(self.fetch_episodes().await?);
         *index = Some((Instant::now(), episodes.clone()));
         Ok(episodes)
+    }
+
+    async fn fetch_episodes(&self) -> Result<Vec<Episode>> {
+        let url = format!("{}/episodes.json", self.base_url);
+        let body = self.http.get_bytes(&url, MAX_INDEX_BYTES).await?;
+        serde_json::from_slice(&body).map_err(|_| {
+            CoreError::ProviderUnavailable("the episode list has an unknown format".into())
+        })
     }
 
     fn image_url(&self, episode: &Episode, language: &str, page: Option<u32>) -> Option<String> {
@@ -146,6 +155,15 @@ impl PepperCarrot {
 impl Provider for PepperCarrot {
     fn manifest(&self) -> &ProviderManifest {
         &self.manifest
+    }
+
+    async fn health_check(&self) -> Result<()> {
+        if self.fetch_episodes().await?.is_empty() {
+            return Err(CoreError::ProviderUnavailable(
+                "the episode list is empty".into(),
+            ));
+        }
+        Ok(())
     }
 
     async fn search(&self, query: &str, language: Option<&str>) -> Result<Vec<Content>> {

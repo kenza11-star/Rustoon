@@ -32,6 +32,14 @@ impl RustoonCore {
         Ok(self.app.providers()?.into_iter().map(Into::into).collect())
     }
 
+    pub async fn check_provider(&self, provider_id: String) -> Result<ProviderInfo, ApiError> {
+        Ok(self
+            .app
+            .check_provider(&ProviderId::new(provider_id)?)
+            .await?
+            .into())
+    }
+
     pub fn set_provider_enabled(&self, provider_id: String, enabled: bool) -> Result<(), ApiError> {
         self.app
             .set_provider_enabled(&ProviderId::new(provider_id)?, enabled)?;

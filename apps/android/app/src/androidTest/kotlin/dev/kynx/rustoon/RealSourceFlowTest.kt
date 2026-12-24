@@ -59,6 +59,73 @@ class RealSourceFlowTest {
         assertPageFilesAreRealImages()
     }
 
+    @Test
+    fun aPublicDomainStripCanBeRead() {
+        compose.onNodeWithText("Browse").performClick()
+        await(hasText("Wikimedia Commons"))
+        compose.onNodeWithText("Wikimedia Commons").performScrollTo().performClick()
+        await(hasText(STRIP))
+        Thread.sleep(8_000)
+        screenshot("commons-1-catalog")
+
+        compose.onNodeWithText(STRIP).performClick()
+        await(hasText("Add to library"))
+        screenshot("commons-2-details")
+
+        val chapter = hasText("October 1905")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(chapter)
+        compose.onNode(chapter).performClick()
+        await(hasContentDescription("Page 1"))
+        screenshot("commons-3-reader")
+
+        runBlocking {
+            val app = InstrumentationRegistry.getInstrumentation().targetContext
+                .applicationContext as RustoonApp
+            val content = ContentRef("commons", "little-nemo-1905")
+            val file = File(app.repository.pageFile(content, "1905-10", 0))
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            assertTrue("page is ${bounds.outWidth} wide", bounds.outWidth >= 500)
+        }
+    }
+
+    @Test
+    fun theSourceManagerChecksAndSwitchesRealSources() {
+        compose.onNodeWithText("Settings").performClick()
+        await(hasText("Manage sources"))
+        compose.onNodeWithText("Manage sources").performScrollTo().performClick()
+        await(hasContentDescription("Use Rustoon samples"))
+
+        for (name in listOf(SOURCE, "Wikimedia Commons")) {
+            val check = hasContentDescription("Check $name")
+            scrollTo(check)
+            compose.onNode(check).performClick()
+            // The card is rebuilt with the answer from the live site.
+            compose.waitUntil(90_000) {
+                compose.onAllNodes(hasText("Status: On · Healthy"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            screenshot("manager-health-${if (name == SOURCE) 1 else 2}")
+        }
+
+        val use = hasContentDescription("Use Wikimedia Commons")
+        scrollTo(use)
+        compose.onNode(use).performClick()
+        await(hasText("Status: Off", substring = true))
+        compose.onNode(use).performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Status: Off", substring = true))
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        scrollTo(hasContentDescription("Open WEBTOON website"))
+        screenshot("manager-linked")
+    }
+
+    private fun scrollTo(matcher: SemanticsMatcher) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+    }
+
     /** Every page of the chapter arrives as a decodable picture of real size. */
     private fun assertPageFilesAreRealImages() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
@@ -95,5 +162,6 @@ class RealSourceFlowTest {
         const val SOURCE = "Pepper&Carrot"
         const val TITLE = "Pepper&Carrot (en)"
         const val FIRST_CHAPTER = "Potion of Flight"
+        const val STRIP = "Little Nemo in Slumberland (1905)"
     }
 }

@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures::FutureExt;
@@ -18,6 +19,15 @@ pub struct SearchFailure {
     pub error: CoreError,
 }
 
+/// What is known about a provider from the calls made since the app started.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Health {
+    #[default]
+    Unknown,
+    Healthy,
+    Failing(CoreError),
+}
+
 #[derive(Debug, Default)]
 pub struct SearchOutcome {
     pub results: Vec<Content>,
@@ -27,6 +37,7 @@ pub struct SearchOutcome {
 pub struct ProviderManager {
     providers: Vec<Arc<dyn Provider>>,
     timeout: Duration,
+    health: Mutex<HashMap<ProviderId, Health>>,
 }
 
 impl ProviderManager {
@@ -34,6 +45,7 @@ impl ProviderManager {
         Self {
             providers: Vec::new(),
             timeout,
+            health: Mutex::default(),
         }
     }
 
@@ -67,6 +79,40 @@ impl ProviderManager {
         }
     }
 
+    pub fn health(&self, id: &ProviderId) -> Health {
+        self.health_map().get(id).cloned().unwrap_or_default()
+    }
+
+    fn health_map(&self) -> MutexGuard<'_, HashMap<ProviderId, Health>> {
+        // The map stays consistent even if a holder panicked.
+        self.health.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Remembers how a call went. A missing title says nothing about the source.
+    fn record<T>(&self, id: &ProviderId, result: Result<T>) -> Result<T> {
+        match &result {
+            Ok(_) => {
+                self.health_map().insert(id.clone(), Health::Healthy);
+            }
+            Err(error @ (CoreError::Network(_) | CoreError::ProviderUnavailable(_))) => {
+                self.health_map()
+                    .insert(id.clone(), Health::Failing(error.clone()));
+            }
+            Err(_) => {}
+        }
+        result
+    }
+
+    /// Contacts one source and remembers the answer.
+    pub async fn check_health(&self, id: &ProviderId) -> Result<Health> {
+        let provider = self
+            .get(id)
+            .ok_or_else(|| CoreError::ProviderUnavailable("provider is not installed".into()))?;
+        let result = self.guard(provider.health_check()).await;
+        let _ = self.record(id, result);
+        Ok(self.health(id))
+    }
+
     /// Runs one provider operation with a deadline and a panic barrier.
     async fn guard<T>(&self, work: impl Future<Output = Result<T>> + Send) -> Result<T> {
         match tokio::time::timeout(self.timeout, AssertUnwindSafe(work).catch_unwind()).await {
@@ -93,7 +139,7 @@ impl ProviderManager {
                     }
                     Ok(list)
                 });
-                (provider, found)
+                (provider, self.record(&provider.manifest().id, found))
             })
         });
         let mut outcome = SearchOutcome::default();
@@ -112,21 +158,27 @@ impl ProviderManager {
 
     pub async fn details(&self, id: &ProviderId, content: &SourceId) -> Result<Content> {
         let provider = self.require(id, Capability::Details)?;
-        let found = self.guard(provider.details(content)).await?;
-        validation::content(provider.manifest(), &found)?;
-        if &found.key.content_id != content {
-            return Err(CoreError::ProviderUnavailable(
-                "provider returned another title".into(),
-            ));
-        }
-        Ok(found)
+        let found = self.guard(provider.details(content)).await;
+        let found = found.and_then(|found| {
+            validation::content(provider.manifest(), &found)?;
+            if &found.key.content_id != content {
+                return Err(CoreError::ProviderUnavailable(
+                    "provider returned another title".into(),
+                ));
+            }
+            Ok(found)
+        });
+        self.record(id, found)
     }
 
     pub async fn chapters(&self, id: &ProviderId, content: &SourceId) -> Result<Vec<Chapter>> {
         let provider = self.require(id, Capability::Chapters)?;
-        let list = self.guard(provider.chapters(content)).await?;
-        validation::chapters(provider.manifest(), content, &list)?;
-        Ok(list)
+        let list = self.guard(provider.chapters(content)).await;
+        let list = list.and_then(|list| {
+            validation::chapters(provider.manifest(), content, &list)?;
+            Ok(list)
+        });
+        self.record(id, list)
     }
 
     pub async fn pages(
@@ -136,9 +188,12 @@ impl ProviderManager {
         chapter: &SourceId,
     ) -> Result<Vec<PageRef>> {
         let provider = self.require(id, Capability::Pages)?;
-        let list = self.guard(provider.pages(content, chapter)).await?;
-        validation::pages(provider.manifest(), &list)?;
-        Ok(list)
+        let list = self.guard(provider.pages(content, chapter)).await;
+        let list = list.and_then(|list| {
+            validation::pages(provider.manifest(), &list)?;
+            Ok(list)
+        });
+        self.record(id, list)
     }
 }
 
@@ -146,6 +201,7 @@ impl ProviderManager {
 mod tests {
     use async_trait::async_trait;
     use rustoon_domain::{ContentKey, License};
+    use rustoon_provider_api::{ContentCategory, PROVIDER_API_VERSION, SourceKind};
 
     use super::*;
 
@@ -165,6 +221,10 @@ mod tests {
                 id: ProviderId::new(id).unwrap(),
                 name: id.into(),
                 version: 1,
+                api_version: PROVIDER_API_VERSION,
+                kind: SourceKind::Authorized,
+                categories: vec![ContentCategory::Sample],
+                provenance_url: "https://example.org".into(),
                 languages: vec!["en".into()],
                 capabilities: vec![Capability::Search],
                 allowed_hosts: vec![],
@@ -180,6 +240,13 @@ mod tests {
     impl Provider for Fake {
         fn manifest(&self) -> &ProviderManifest {
             &self.0
+        }
+        async fn health_check(&self) -> Result<()> {
+            match self.1 {
+                Behaviour::Works => Ok(()),
+                Behaviour::Panics => panic!("bug in provider"),
+                _ => Err(CoreError::Network("down".into())),
+            }
         }
         async fn search(&self, _: &str, _: Option<&str>) -> Result<Vec<Content>> {
             let owner = match self.1 {
@@ -251,5 +318,40 @@ mod tests {
         assert!(manager.register(bad).is_err());
         manager.register(fake("a", Behaviour::Works)).unwrap();
         assert!(manager.register(fake("a", Behaviour::Works)).is_err());
+    }
+
+    #[tokio::test]
+    async fn health_follows_what_the_source_answers() {
+        let mut manager = ProviderManager::new(Duration::from_millis(100));
+        for (id, behaviour) in [
+            ("good", Behaviour::Works),
+            ("down", Behaviour::Fails),
+            ("panic", Behaviour::Panics),
+        ] {
+            manager.register(fake(id, behaviour)).unwrap();
+        }
+        let id = |name: &str| ProviderId::new(name).unwrap();
+        assert_eq!(manager.health(&id("good")), Health::Unknown);
+        assert_eq!(
+            manager.check_health(&id("good")).await.unwrap(),
+            Health::Healthy
+        );
+        for name in ["down", "panic"] {
+            let health = manager.check_health(&id(name)).await.unwrap();
+            assert!(matches!(health, Health::Failing(_)), "{name}");
+        }
+        // A failed search is reported the same way.
+        manager.search(&[id("down")], "", None).await;
+        assert!(matches!(manager.health(&id("down")), Health::Failing(_)));
+    }
+
+    #[test]
+    fn providers_built_for_another_api_are_refused() {
+        let mut manager = ProviderManager::new(Duration::from_secs(1));
+        let mut old = fake("old", Behaviour::Works);
+        Arc::get_mut(&mut old).unwrap().0.api_version = PROVIDER_API_VERSION + 1;
+        let error = manager.register(old).unwrap_err();
+        assert!(matches!(error, CoreError::ProviderUnavailable(_)));
+        assert_eq!(manager.manifests().count(), 0);
     }
 }

@@ -9,13 +9,22 @@ mod types;
 pub use app::RustoonCore;
 pub use reader::{TapSide, TapStep, prefetch_pages, tap_step};
 pub use types::{
-    ApiError, Background, BrowseResult, ChapterInfo, ContentInfo, ContentRef, DownloadStatus,
-    FitMode, HistoryEntry, Progress, ProviderFailure, ProviderInfo, ReaderSettings,
-    ReadingDirection, ReadingMode,
+    ApiError, Background, BrowseResult, ChapterInfo, ContentCategory, ContentInfo, ContentRef,
+    DownloadStatus, FitMode, HistoryEntry, LinkedSource, Progress, ProviderFailure, ProviderInfo,
+    ReaderSettings, ReadingDirection, ReadingMode, SourceFeature, SourceHealth, SourceKind,
 };
 
+/// Official sites the app only links to.
+#[uniffi::export]
+pub fn linked_sources() -> Vec<LinkedSource> {
+    rustoon_core::linked_sources()
+        .iter()
+        .map(Into::into)
+        .collect()
+}
+
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 6;
+pub const API_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {

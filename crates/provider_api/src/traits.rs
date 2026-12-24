@@ -9,6 +9,9 @@ use crate::ProviderManifest;
 pub trait Provider: Send + Sync {
     fn manifest(&self) -> &ProviderManifest;
 
+    /// Asks the source itself, not a cache, whether it can be read right now.
+    async fn health_check(&self) -> Result<()>;
+
     /// An empty query lists the catalog.
     async fn search(&self, query: &str, language: Option<&str>) -> Result<Vec<Content>>;
 

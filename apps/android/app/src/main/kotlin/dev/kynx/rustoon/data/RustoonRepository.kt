@@ -48,6 +48,8 @@ class RustoonRepository(
 
     suspend fun providers() = call { it.providers() }
 
+    suspend fun checkProvider(providerId: String) = call { it.checkProvider(providerId) }
+
     suspend fun setProviderEnabled(providerId: String, enabled: Boolean) =
         call { it.setProviderEnabled(providerId, enabled) }
 

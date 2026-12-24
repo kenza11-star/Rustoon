@@ -10,6 +10,7 @@ members = [
   "crates/network",
   "crates/provider_api",
   "crates/provider_manager",
+  "crates/providers/commons",
   "crates/providers/peppercarrot",
   "crates/providers/demo",
   "crates/reader",
@@ -33,6 +34,7 @@ rustoon-core = { path = "crates/core" }
 rustoon-domain = { path = "crates/domain" }
 rustoon-network = { path = "crates/network" }
 rustoon-provider-api = { path = "crates/provider_api" }
+rustoon-provider-commons = { path = "crates/providers/commons" }
 rustoon-provider-manager = { path = "crates/provider_manager" }
 rustoon-provider-peppercarrot = { path = "crates/providers/peppercarrot" }
 rustoon-provider-demo = { path = "crates/providers/demo" }

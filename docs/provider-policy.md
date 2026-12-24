@@ -7,7 +7,11 @@ rate limit workarounds, and no identity rotation.
 | Provider | Permission | Access | Notes |
 | --- | --- | --- | --- |
 | `demo` | CC0-1.0, written for this app | none, pages are drawn on device | fixtures |
+| `commons` | Public domain, checked per file | [MediaWiki API](https://www.mediawiki.org/wiki/API:Imageinfo) | fixed list of works |
 | `peppercarrot` | [CC BY 4.0](https://www.peppercarrot.com/en/license/index.html) | [documented public API](https://www.peppercarrot.com/en/documentation/130_API.html) | attribution shown with every title |
+
+Evidence for each is in [providers/](providers/). Sources without permission are
+[links only](providers/linked-sources.md).
 
 ## Rules enforced in code
 
