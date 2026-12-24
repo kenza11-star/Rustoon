@@ -14,13 +14,23 @@ chapter, and show the pages in the reader.
 
 | Platform | Real source (Pepper&Carrot, CC BY 4.0) |
 | --- | --- |
-| Android | Met on an API 34 emulator in CI: `RealSourceFlowTest`, run at `496658a` |
+| Android | Met on an API 34 emulator in CI: `RealSourceFlowTest`, run at `5f61b2d`, also with public-domain strips from Wikimedia Commons |
 | Desktop | Source is included; this path has not been tested against the live site |
 | iOS | Source is included; this path has not been tested against the live site |
 | Web | Not met: sample source only |
 
 CI also downloads every page of episode 1 in English and Indonesian, and every
 catalog cover, from the live site.
+
+## Source manager
+
+| Item | State |
+| --- | --- |
+| Android screen: filters, status, health check, on/off, official links | Implemented; checks and switching tested on the emulator. Opening a link in a browser is not tested |
+| Desktop, iOS, web | No source manager screen; desktop and iOS list the sources |
+| Adding sources | Compiled into the app. There are no installable extensions |
+| Health and last error | Kept until the app closes |
+| `Licensed` and `Authorized` source kinds | Defined; no provider uses them yet |
 
 ## Build and test state
 
