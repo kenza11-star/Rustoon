@@ -1,0 +1,38 @@
+   Compiling serde_core v1.0.230
+   Compiling futures-io v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling serde_json v1.0.157
+   Compiling futures-util v0.3.34
+   Compiling bitflags v2.13.2
+   Compiling indexmap v2.15.0
+   Compiling h2 v0.4.21
+   Compiling tower v0.5.3
+   Compiling futures-executor v0.3.34
+   Compiling serde v1.0.230
+   Compiling tower-http v0.6.11
+   Compiling futures v0.3.34
+   Compiling rustoon-domain v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/domain)
+   Compiling serde_urlencoded v0.7.1
+   Compiling assert-json-diff v2.0.2
+   Compiling rustoon-provider-api v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_api)
+   Compiling hyper v1.13.1
+   Compiling hyper-util v0.1.22
+   Compiling hyper-rustls v0.27.11
+   Compiling wiremock v0.6.5
+   Compiling reqwest v0.12.28
+   Compiling rustoon-network v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/network)
+   Compiling rustoon-provider-peppercarrot v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/peppercarrot)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.22s
+     Running unittests src/lib.rs (target/debug/deps/rustoon_provider_peppercarrot-d8b67f09d5ac818f)
+
+running 1 test
+test tests::live_api_still_matches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.11s
+
+   Doc-tests rustoon_provider_peppercarrot
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
