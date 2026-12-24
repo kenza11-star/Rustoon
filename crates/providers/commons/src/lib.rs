@@ -432,6 +432,7 @@ mod tests {
                 };
                 let target = std::env::temp_dir()
                     .join(format!("rustoon-commons-{}-{}", chapter.order, page.index));
+                println!("{}: {url}", chapter.title);
                 provider.download(url, target.clone()).await.unwrap();
                 let bytes = std::fs::read(&target).unwrap();
                 std::fs::remove_file(target).unwrap();

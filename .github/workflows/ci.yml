@@ -42,7 +42,7 @@ jobs:
       - name: Check the real sources
         run: |
           cargo test -p rustoon-provider-peppercarrot -p rustoon-provider-commons \
-            -p rustoon-core -- --ignored --nocapture 2>&1 | tee ci-out/live-api.log
+            -p rustoon-core --no-fail-fast -- --ignored --nocapture 2>&1 | tee ci-out/live-api.log
       - name: Commit the root lockfile if it is missing
         run: bash tools/ci-commit-lockfile.sh Cargo.lock
       - name: Publish logs

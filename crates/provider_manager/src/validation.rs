@@ -7,6 +7,17 @@ fn rejected(what: &str) -> CoreError {
     CoreError::ProviderUnavailable(format!("provider returned {what}"))
 }
 
+/// The host of an address, for an error message. The rest is not repeated.
+fn host_of(source: &PageSource) -> &str {
+    match source {
+        PageSource::Https { url } => url
+            .split_once("://")
+            .and_then(|(_, rest)| rest.split(['/', '?', '#']).next())
+            .unwrap_or("an unreadable address"),
+        PageSource::Generated { .. } => "",
+    }
+}
+
 fn source_ok(manifest: &ProviderManifest, source: &PageSource) -> bool {
     match source {
         PageSource::Generated { .. } => true,
@@ -27,12 +38,11 @@ pub(crate) fn content(manifest: &ProviderManifest, content: &Content) -> Result<
     if content.license.name.trim().is_empty() {
         return Err(rejected("a title without a license"));
     }
-    if content
-        .cover
-        .as_ref()
-        .is_some_and(|c| !source_ok(manifest, c))
-    {
-        return Err(rejected("a cover outside its hosts"));
+    if let Some(cover) = content.cover.as_ref().filter(|c| !source_ok(manifest, c)) {
+        return Err(rejected(&format!(
+            "a cover outside its hosts: {}",
+            host_of(cover)
+        )));
     }
     Ok(())
 }
