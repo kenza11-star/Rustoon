@@ -1,0 +1,7 @@
+Starting: Intent { cmp=dev.kynx.rustoon/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: dev.kynx.rustoon/.MainActivity
+TotalTime: 1235
+WaitTime: 1240
+Complete
