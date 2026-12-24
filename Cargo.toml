@@ -14,6 +14,7 @@ members = [
   "crates/providers/demo",
   "crates/reader",
   "crates/storage",
+  "crates/sync",
 ]
 # GPUI has a very large, platform specific dependency graph. It gets its own
 # workspace so the shared core and mobile builds never resolve it.
@@ -45,7 +46,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "io-util"] }
 wiremock = "0.6"
 proptest = "1"
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

@@ -29,6 +29,8 @@ pub trait ProgressStore {
     /// The latest progress of each recently read title, newest first.
     fn recent_progress(&self, limit: u32) -> Result<Vec<ReadingProgress>>;
     fn clear_history(&self, key: &ContentKey) -> Result<()>;
+    /// Every stored position, ordered by title and chapter.
+    fn all_progress(&self) -> Result<Vec<ReadingProgress>>;
 }
 
 pub trait SettingsStore {
@@ -45,6 +47,8 @@ pub trait BookmarkStore {
         page_index: u32,
     ) -> Result<()>;
     fn bookmarks(&self, key: &ContentKey) -> Result<Vec<Bookmark>>;
+    /// Every bookmark, ordered by title, chapter and page.
+    fn all_bookmarks(&self) -> Result<Vec<Bookmark>>;
 }
 
 /// Page references kept so a chapter can be reopened without its provider.
@@ -56,12 +60,16 @@ pub trait PageListStore {
         chapter_id: &SourceId,
         pages: &[PageRef],
     ) -> Result<()>;
+    /// Forgets the provider's page lists, except those of downloaded chapters.
+    fn forget_page_lists(&self, provider: &ProviderId) -> Result<()>;
 }
 
 /// Which providers the user switched off. Unknown providers count as enabled.
 pub trait ProviderStateStore {
     fn provider_enabled(&self, id: &ProviderId) -> Result<bool>;
     fn set_provider_enabled(&self, id: &ProviderId, enabled: bool) -> Result<()>;
+    /// Notes the version now installed and returns the one noted before.
+    fn record_provider_version(&self, id: &ProviderId, version: u32) -> Result<Option<u32>>;
 }
 
 /// A chapter saved for offline reading, complete or not.

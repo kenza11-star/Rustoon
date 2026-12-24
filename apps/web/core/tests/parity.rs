@@ -63,6 +63,7 @@ where
     // The order of two titles read in the same millisecond is unspecified.
     recent.sort_by_key(|p| (-p.updated_at_unix_ms, p.content.clone()));
     seen.push(format!("{recent:?}"));
+    seen.push(format!("{:?}", store.all_progress().unwrap()));
     store.clear_history(&keys[0]).unwrap();
     seen.push(format!("{:?}", store.latest_progress(&keys[0]).unwrap()));
 
@@ -80,6 +81,7 @@ where
         .remove_bookmark(&keys[0], &SourceId::new("ch1").unwrap(), 2)
         .unwrap();
     seen.push(format!("{:?}", store.bookmarks(&keys[0]).unwrap()));
+    seen.push(format!("{:?}", store.all_bookmarks().unwrap()));
 
     let settings = ReaderSettings {
         mode: ReadingMode::Horizontal,

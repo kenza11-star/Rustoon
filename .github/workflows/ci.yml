@@ -30,6 +30,15 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q libjna-java > /dev/null
           bash tools/test-kotlin-bridge.sh 2>&1 | tee ci-out/kotlin-bridge.log
+      - name: Sandboxed provider experiment
+        run: |
+          cargo test --manifest-path experiments/wasm-provider-lab/Cargo.toml 2>&1 | tee ci-out/wasm-lab.log
+      - name: Dependency advisories (informational)
+        continue-on-error: true
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit 2>&1 | tee ci-out/audit.log
+          cargo audit -f apps/desktop/Cargo.lock 2>&1 | tee -a ci-out/audit.log
       - name: Check the Pepper&Carrot API live (informational)
         continue-on-error: true
         run: |

@@ -14,7 +14,8 @@ Rustoon hosts no content and only integrates sources that permit it.
 | `apps/desktop` | GPUI desktop app |
 | `apps/web` | DOM web app over the shared Rust logic (WebAssembly) |
 | `apps/ios` | SwiftUI app (not yet compiled) |
-| `experiments/web-spike` | GPUI in the browser, feasibility only |
+| `docs/` | Status, sync design, provider lifecycle, security review |
+| `experiments/` | Web spike, sandboxed provider lab, Rattle lab (empty) |
 
 ## Build
 

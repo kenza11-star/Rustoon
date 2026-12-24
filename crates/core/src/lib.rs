@@ -8,14 +8,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rustoon_application::{
-    ContentStore, LibraryService, PageListStore, ProviderStateStore, ReaderService, SettingsService,
+    BackupService, ContentStore, LibraryService, PageListStore, ProviderStateStore, ReaderService,
+    SettingsService,
 };
 use rustoon_cache::{FileCache, cache_key};
 use rustoon_provider_api::Provider;
 use rustoon_provider_manager::ProviderManager;
 use rustoon_storage::Database;
 
-pub use rustoon_application::DownloadJob;
+pub use rustoon_application::{DownloadJob, RestoreSummary};
 pub use rustoon_domain::{
     Background, Bookmark, Chapter, Content, ContentKey, CoreError, FitMode, LibraryEntry, License,
     PageRef, PageSource, ProviderId, ReaderSettings, ReadingDirection, ReadingMode,
@@ -58,6 +59,7 @@ pub struct Rustoon {
     pub library: LibraryService<Database>,
     pub reader: ReaderService<Database>,
     pub settings: SettingsService<Database>,
+    pub backup: BackupService<Database>,
 }
 
 fn asset_key(provider: &ProviderId, source: &PageSource) -> String {
@@ -102,9 +104,11 @@ impl Rustoon {
             library: LibraryService::new(db.clone()),
             reader: ReaderService::new(db.clone()),
             settings: SettingsService::new(db.clone()),
+            backup: BackupService::new(db.clone()),
             db,
         };
         app.seed_demo_catalog()?;
+        app.apply_provider_updates()?;
         Ok(app)
     }
 
@@ -114,6 +118,20 @@ impl Rustoon {
             self.db.upsert_content(&content)?;
             self.db
                 .replace_chapters(&content.key, &rustoon_provider_demo::chapters(&content.key))?;
+        }
+        Ok(())
+    }
+
+    /// A new version of a provider may address pages differently, so what the
+    /// old one listed is fetched again. Downloads stay readable.
+    fn apply_provider_updates(&self) -> Result<()> {
+        for manifest in self.providers.manifests() {
+            let previous = self
+                .db
+                .record_provider_version(&manifest.id, manifest.version)?;
+            if previous.is_some_and(|v| v != manifest.version) {
+                self.db.forget_page_lists(&manifest.id)?;
+            }
         }
         Ok(())
     }

@@ -137,6 +137,24 @@ try {
   }, cases);
   assert.deepEqual(failures, []);
 
+  // A backup made here restores into a clean browser profile.
+  await page.goto(`${base}#/settings`);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Save backup" }).click(),
+  ]);
+  const backupFile = await download.path();
+  const clean = await browser.newContext();
+  const other = await clean.newPage();
+  other.on("console", (m) => ["error", "warning"].includes(m.type()) && problems.push(m.text()));
+  await other.goto(`${base}#/settings`);
+  await other.waitForSelector("#view[data-ready]");
+  await other.getByLabel("Restore backup").setInputFiles(backupFile);
+  await other.getByRole("status").filter({ hasText: "Restored 1 titles" }).waitFor();
+  await other.goto(`${base}#/library`);
+  assert.match(await other.locator("#view .card").textContent(), /The Paper Lighthouse/);
+  await clean.close();
+
   // On a phone nothing may spill sideways and the reader keeps most of the screen.
   const context = await browser.newContext(devices["Pixel 7"]);
   const phone = await context.newPage();

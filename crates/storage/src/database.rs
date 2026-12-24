@@ -11,6 +11,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0002_cached_assets.sql"),
     include_str!("../migrations/0003_page_lists.sql"),
     include_str!("../migrations/0004_download_jobs.sql"),
+    include_str!("../migrations/0005_provider_version.sql"),
 ];
 
 pub struct Database {

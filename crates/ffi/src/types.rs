@@ -270,6 +270,24 @@ impl From<core::HistoryItem> for HistoryEntry {
     }
 }
 
+/// What a restored backup contained.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RestoreSummary {
+    pub titles: u32,
+    pub progress: u32,
+    pub bookmarks: u32,
+}
+
+impl From<core::RestoreSummary> for RestoreSummary {
+    fn from(s: core::RestoreSummary) -> Self {
+        Self {
+            titles: s.titles,
+            progress: s.progress,
+            bookmarks: s.bookmarks,
+        }
+    }
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct DownloadStatus {
     pub chapter_id: String,

@@ -47,6 +47,20 @@ impl PageListStore for Database {
             .map_err(storage_error)?;
         Ok(())
     }
+
+    fn forget_page_lists(&self, provider: &ProviderId) -> Result<()> {
+        self.lock()
+            .execute(
+                "DELETE FROM page_lists WHERE provider_id = ?1 AND NOT EXISTS (
+                     SELECT 1 FROM download_jobs d
+                     WHERE d.provider_id = page_lists.provider_id
+                       AND d.content_id = page_lists.content_id
+                       AND d.chapter_id = page_lists.chapter_id)",
+                params![provider.as_str()],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
 }
 
 impl ProviderStateStore for Database {
@@ -72,5 +86,28 @@ impl ProviderStateStore for Database {
             )
             .map_err(storage_error)?;
         Ok(())
+    }
+
+    fn record_provider_version(&self, id: &ProviderId, version: u32) -> Result<Option<u32>> {
+        let mut connection = self.lock();
+        let transaction = connection.transaction().map_err(storage_error)?;
+        let previous: Option<u32> = transaction
+            .query_row(
+                "SELECT version FROM providers WHERE id = ?1",
+                params![id.as_str()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .flatten();
+        transaction
+            .execute(
+                "INSERT INTO providers (id, version) VALUES (?1, ?2)
+                 ON CONFLICT (id) DO UPDATE SET version = excluded.version",
+                params![id.as_str(), version],
+            )
+            .map_err(storage_error)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(previous)
     }
 }

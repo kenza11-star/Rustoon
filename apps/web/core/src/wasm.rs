@@ -99,6 +99,14 @@ impl WebSession {
         self.0.save_settings(&settings).map_err(js)
     }
 
+    pub fn export_backup(&self) -> Result<String, JsError> {
+        self.0.export_backup().map_err(js)
+    }
+
+    pub fn restore_backup(&self, backup: &str) -> Result<String, JsError> {
+        json(&self.0.restore_backup(backup).map_err(js)?)
+    }
+
     pub fn step(&self, page: u32, page_count: u32, right: bool) -> Result<String, JsError> {
         json(&self.0.step(page, page_count, right).map_err(js)?)
     }

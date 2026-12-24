@@ -15,7 +15,7 @@ pub use types::{
 };
 
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 5;
+pub const API_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {

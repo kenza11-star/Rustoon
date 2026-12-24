@@ -241,3 +241,115 @@ async fn history_names_the_chapter_to_resume() {
     assert_eq!(history[0].content.key, key);
     assert_eq!(history[0].chapter_title, "Chapter 1");
 }
+
+#[tokio::test]
+async fn a_backup_restores_into_an_empty_install_and_only_merges() {
+    let old = tempfile::tempdir().unwrap();
+    let app = open(old.path());
+    let (key, chapter) = first_sample(&app).await;
+    app.library.add(&key).unwrap();
+    app.reader
+        .save_progress(key.clone(), chapter.clone(), 2, 8, 0.5)
+        .unwrap();
+    app.reader.toggle_bookmark(&key, &chapter, 2).unwrap();
+    let backup = app.backup.export().unwrap();
+
+    let new = tempfile::tempdir().unwrap();
+    let restored = open(new.path());
+    let summary = restored.backup.restore(&backup).unwrap();
+    assert_eq!(
+        (summary.titles, summary.progress, summary.bookmarks),
+        (1, 1, 1)
+    );
+    let saved = restored.reader.progress(&key, &chapter).unwrap().unwrap();
+    assert_eq!((saved.page_index, saved.page_offset), (2, 0.5));
+
+    // Newer local reading wins, and restoring again changes nothing.
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    restored
+        .reader
+        .save_progress(key.clone(), chapter.clone(), 6, 8, 0.0)
+        .unwrap();
+    restored.backup.restore(&backup).unwrap();
+    assert_eq!(
+        restored
+            .reader
+            .progress(&key, &chapter)
+            .unwrap()
+            .unwrap()
+            .page_index,
+        6
+    );
+    assert_eq!(restored.library.entries().unwrap().len(), 1);
+    assert_eq!(restored.reader.bookmarks(&key).unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_bad_backup_writes_nothing_and_cannot_grant_permissions() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let (key, chapter) = first_sample(&app).await;
+    app.library.add(&key).unwrap();
+    app.reader
+        .save_progress(key.clone(), chapter.clone(), 2, 8, 0.0)
+        .unwrap();
+    let backup = app.backup.export().unwrap();
+
+    let target = tempfile::tempdir().unwrap();
+    let other = open(target.path());
+    for bad in [
+        "{".to_owned(),
+        backup.replace("rustoon-backup", "something-else"),
+        backup.replace("\"version\":1", "\"version\":9"),
+        backup.replace("\"page_index\":2", "\"page_index\":200"),
+    ] {
+        assert!(other.backup.restore(&bad).is_err());
+    }
+    assert!(other.library.entries().unwrap().is_empty());
+
+    // A title this install does not know arrives without download permission.
+    let foreign = backup.replace(key.content_id.as_str(), "unknown-title");
+    other.backup.restore(&foreign).unwrap();
+    let added = other.library.entries().unwrap().remove(0).content;
+    assert!(!added.license.allows_offline);
+}
+
+#[tokio::test]
+async fn a_provider_update_refetches_page_lists_but_keeps_downloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    let at_version = |version| {
+        let mut provider = Flaky::new();
+        provider.manifest.version = version;
+        let provider = Arc::new(provider);
+        let app =
+            Rustoon::open_with(&dir.path().join("data"), &cache, vec![provider.clone()]).unwrap();
+        (app, provider)
+    };
+    let key = Flaky::content().key;
+    let read = SourceId::new("ch1").unwrap();
+    let kept = SourceId::new("ch2").unwrap();
+
+    let (app, _) = at_version(1);
+    app.details(&key).await.unwrap();
+    app.pages(&key, &read).await.unwrap();
+    app.download_chapter(&key, &kept).await.unwrap();
+    drop(app);
+
+    // Same version: the stored list answers even with the source down.
+    let (app, provider) = at_version(1);
+    provider.online.store(false, Ordering::SeqCst);
+    assert!(app.pages(&key, &read).await.is_ok());
+    drop(app);
+
+    let (app, provider) = at_version(2);
+    provider.online.store(false, Ordering::SeqCst);
+    assert!(app.pages(&key, &read).await.is_err(), "stale list was kept");
+    assert!(app.pages(&key, &kept).await.is_ok(), "download was lost");
+    drop(app);
+
+    // A provider that is gone leaves the library and downloads readable.
+    let app = Rustoon::open_with(&dir.path().join("data"), &cache, Vec::new()).unwrap();
+    assert_eq!(app.content(&key).unwrap().key, key);
+    assert!(app.pages(&key, &kept).await.is_ok());
+}

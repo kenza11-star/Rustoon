@@ -21,4 +21,5 @@ progress survives reopening, and the shared reader cases.
 
 - Position is saved per page, not per offset inside a page.
 - "Fit" settings are not offered; pages fit the screen.
+- No backup and restore screen.
 - Running on a physical device needs your own signing team in Xcode.

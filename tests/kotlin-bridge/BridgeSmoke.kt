@@ -88,6 +88,16 @@ fun main() = runBlocking {
         check(sampleSize(800, 1200, 1080) == 1 && sampleSize(2400, 3600, 1080) == 2)
         check(sampleSize(800, 40_000, 1080) == 2) { "tall strips are bounded" }
 
+        val elsewhere = RustoonRepository(
+            dir.resolve("restored").absolutePath,
+            dir.resolve("restored-cache").absolutePath,
+        )
+        val summary = elsewhere.restoreBackup(second.exportBackup())
+        check(summary.titles == 1u && summary.progress == 1u) { "restore: $summary" }
+        check(elsewhere.library().single().reference == title) { "not restored" }
+        val bad = runCatching { elsewhere.restoreBackup("{") }
+        check(bad.exceptionOrNull() is ApiException.InvalidInput) { "bad backup accepted" }
+
         val missing = runCatching { second.details(ContentRef("demo", "missing")) }
         check(missing.exceptionOrNull() is ApiException.NotFound) { "typed error expected" }
         println("kotlin bridge: OK")

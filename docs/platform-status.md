@@ -1,5 +1,7 @@
 # Platform status (2026-12-24)
 
+See also the [security review](security-review.md).
+
 None of these is production ready. "Verified" means the command was run and
 passed; nothing has run on a physical device, and CI has not run.
 
@@ -28,6 +30,7 @@ RUSTC_BOOTSTRAP=1 RUSTFLAGS="-Zcrate-attr=feature(trim_prefix_suffix,drop_guard)
 | Remote sources (Pepper&Carrot) | yes | yes | no | yes |
 | Offline chapter downloads | yes | no | no | yes |
 | Bookmarks | yes | no | yes | yes |
+| Backup and restore | yes | no | yes | no |
 | Turning sources on and off | yes | yes | no | yes |
 | Position within a page | yes | yes | yes | page only |
 | Page fit options | yes | yes | yes | no |

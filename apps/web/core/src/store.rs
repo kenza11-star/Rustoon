@@ -204,6 +204,12 @@ impl ProgressStore for MemoryStore {
         self.lock().progress.retain(|p| &p.content != key);
         Ok(())
     }
+
+    fn all_progress(&self) -> Result<Vec<ReadingProgress>> {
+        let mut all = self.lock().progress.clone();
+        all.sort_by(|a, b| (&a.content, &a.chapter_id).cmp(&(&b.content, &b.chapter_id)));
+        Ok(all)
+    }
 }
 
 impl SettingsStore for MemoryStore {
@@ -253,5 +259,17 @@ impl BookmarkStore for MemoryStore {
             .collect();
         bookmarks.sort_by(|a, b| (&a.chapter_id, a.page_index).cmp(&(&b.chapter_id, b.page_index)));
         Ok(bookmarks)
+    }
+
+    fn all_bookmarks(&self) -> Result<Vec<Bookmark>> {
+        let mut all = self.lock().bookmarks.clone();
+        all.sort_by(|a, b| {
+            (&a.content, &a.chapter_id, a.page_index).cmp(&(
+                &b.content,
+                &b.chapter_id,
+                b.page_index,
+            ))
+        });
+        Ok(all)
     }
 }

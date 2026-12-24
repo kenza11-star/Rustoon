@@ -1,0 +1,13 @@
+[package]
+name = "rustoon-sync"
+description = "Conflict rules for a future cross-device sync. Not wired into any app."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoon-domain.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

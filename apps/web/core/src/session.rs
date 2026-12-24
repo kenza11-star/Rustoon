@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use rustoon_application::{ContentStore, LibraryService, ReaderService, SettingsService};
+use rustoon_application::{
+    BackupService, ContentStore, LibraryService, ReaderService, RestoreSummary, SettingsService,
+};
 use rustoon_domain::{
     Chapter, Content, ContentKey, CoreError, PageSource, ReaderSettings, ReadingProgress, Result,
     SourceId,
@@ -53,6 +55,7 @@ pub struct Session {
     library: LibraryService<MemoryStore>,
     reader: ReaderService<MemoryStore>,
     settings: SettingsService<MemoryStore>,
+    backup: BackupService<MemoryStore>,
 }
 
 impl Session {
@@ -66,6 +69,7 @@ impl Session {
             library: LibraryService::new(store.clone()),
             reader: ReaderService::new(store.clone()),
             settings: SettingsService::new(store.clone()),
+            backup: BackupService::new(store.clone()),
             store,
         })
     }
@@ -228,6 +232,14 @@ impl Session {
                 Step::NextChapter => StepView::NextChapter,
             },
         )
+    }
+
+    pub fn export_backup(&self) -> Result<String> {
+        self.backup.export()
+    }
+
+    pub fn restore_backup(&self, json: &str) -> Result<RestoreSummary> {
+        self.backup.restore(json)
     }
 
     /// Pages to have ready besides the current one.

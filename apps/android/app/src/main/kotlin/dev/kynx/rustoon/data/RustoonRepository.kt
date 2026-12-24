@@ -74,6 +74,13 @@ class RustoonRepository(
     suspend fun toggleBookmark(content: ContentRef, chapterId: String, page: Int) =
         call { it.toggleBookmark(content, chapterId, page.toUInt()) }
 
+    suspend fun exportBackup(): String {
+        awaitWrites()
+        return call { it.exportBackup() }
+    }
+
+    suspend fun restoreBackup(backup: String) = call { it.restoreBackup(backup) }
+
     suspend fun cacheSizeBytes() = call { it.cacheSizeBytes().toLong() }
 
     suspend fun clearCache() = call { it.clearCache() }

@@ -1,10 +1,12 @@
 //! Use cases, plus the ports that storage adapters implement.
 
+mod backup;
 mod library_service;
 mod ports;
 mod reader_service;
 mod settings_service;
 
+pub use backup::{BackupService, MAX_BACKUP_BYTES, RestoreSummary};
 pub use library_service::LibraryService;
 pub use ports::{
     BookmarkStore, ContentStore, DownloadJob, DownloadStore, LibraryStore, PageListStore,

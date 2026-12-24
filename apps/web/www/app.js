@@ -124,7 +124,40 @@ function settings() {
     choice("Reading mode", "mode", [["Vertical", "Vertical"], ["Horizontal", "Paged"]]),
     choice("Direction", "direction", [["LeftToRight", "Left to right"], ["RightToLeft", "Right to left"]]),
     choice("Page fit", "fit", [["Width", "Fit width"], ["Height", "Fit height"], ["Screen", "Fit screen"]]),
-    choice("Background", "background", [["Black", "Black"], ["Gray", "Gray"], ["White", "White"]])));
+    choice("Background", "background", [["Black", "Black"], ["Gray", "Gray"], ["White", "White"]])),
+    ...backupControls());
+}
+
+function backupControls() {
+  const outcome = el("p", { role: "status" });
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([session.export_backup()], { type: "application/json" }));
+    el("a", { href: url, download: "rustoon-backup.json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const restoreFile = async (event) => {
+    const [file] = event.target.files;
+    if (!file) return;
+    try {
+      if (file.size > 16 * 1024 * 1024) throw new Error("That file is too large to be a backup");
+      const summary = data(session.restore_backup(await file.text()));
+      save();
+      settings();
+      view.querySelector("[role=status]").textContent = `Restored ${summary.titles} titles`;
+    } catch (error) {
+      outcome.textContent = error.message;
+    }
+    event.target.value = "";
+  };
+  return [
+    el("h2", { textContent: "Backup" }),
+    el("p", { className: "muted",
+      textContent: "Restoring adds to what is here. The file is not encrypted and shows what you have read." }),
+    el("p", {}, el("button", { textContent: "Save backup", onclick: download })),
+    el("p", {}, el("label", {}, "Restore backup ",
+      el("input", { type: "file", accept: "application/json,.json", onchange: restoreFile }))),
+    outcome,
+  ];
 }
 
 // ---- Reader ----------------------------------------------------------------

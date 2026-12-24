@@ -282,6 +282,20 @@ impl ProgressStore for Database {
             .map_err(storage_error)?;
         Ok(())
     }
+
+    fn all_progress(&self) -> Result<Vec<ReadingProgress>> {
+        let connection = self.lock();
+        let mut statement = connection
+            .prepare(&format!(
+                "SELECT {PROGRESS_COLUMNS} FROM reading_progress
+                 ORDER BY provider_id, content_id, chapter_id"
+            ))
+            .map_err(storage_error)?;
+        statement
+            .query_map([], progress_row)
+            .and_then(Iterator::collect)
+            .map_err(storage_error)
+    }
 }
 
 impl SettingsStore for Database {
@@ -374,6 +388,30 @@ impl BookmarkStore for Database {
                     })
                 },
             )
+            .and_then(Iterator::collect)
+            .map_err(storage_error)
+    }
+
+    fn all_bookmarks(&self) -> Result<Vec<Bookmark>> {
+        let connection = self.lock();
+        let mut statement = connection
+            .prepare(
+                "SELECT provider_id, content_id, chapter_id, page_index, created_at
+                 FROM bookmarks ORDER BY provider_id, content_id, chapter_id, page_index",
+            )
+            .map_err(storage_error)?;
+        statement
+            .query_map([], |row| {
+                Ok(Bookmark {
+                    content: column(ContentKey::new(
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                    ))?,
+                    chapter_id: column(SourceId::new(row.get::<_, String>(2)?))?,
+                    page_index: row.get(3)?,
+                    created_at_unix_ms: row.get(4)?,
+                })
+            })
             .and_then(Iterator::collect)
             .map_err(storage_error)
     }

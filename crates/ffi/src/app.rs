@@ -5,7 +5,7 @@ use rustoon_core::{ProviderId, Rustoon, SourceId};
 
 use crate::types::{
     ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, DownloadStatus, HistoryEntry,
-    Progress, ProviderInfo, ReaderSettings,
+    Progress, ProviderInfo, ReaderSettings, RestoreSummary,
 };
 
 /// The application as seen by Kotlin and Swift. Synchronous methods do disk
@@ -256,6 +256,16 @@ impl RustoonCore {
             .filter(|j| j.content == key)
             .map(Into::into)
             .collect())
+    }
+
+    /// The library, history, bookmarks and settings as a JSON document.
+    pub fn export_backup(&self) -> Result<String, ApiError> {
+        Ok(self.app.backup.export()?)
+    }
+
+    /// Merges a backup into the stored data. Nothing is deleted.
+    pub fn restore_backup(&self, backup: String) -> Result<RestoreSummary, ApiError> {
+        Ok(self.app.backup.restore(&backup)?.into())
     }
 
     pub fn cache_size_bytes(&self) -> Result<u64, ApiError> {

@@ -24,6 +24,8 @@ node apps/web/smoke.mjs            # after build-web.sh
 ## Limits
 
 - Only the offline CC0 sample source. The other adapters need the native network stack.
+- A backup from a native app may contain titles from other sources. They are
+  kept, but cannot be opened here.
 - Data lives in this browser's local storage. Clearing site data removes it.
 - No service worker: the app is not installable and needs its server to load.
 - Tested in Chromium only, at a desktop size and at an emulated Pixel 7.

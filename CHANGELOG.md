@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Phase 6 — sync design, backup and extensibility
+
+- Backup and restore that merges and never deletes (Android and web).
+- Conflict rules for a future sync in `rustoon-sync`, with property tests.
+  No server or account exists.
+- Provider updates drop stored page lists but keep downloads; lifecycle
+  documented and tested.
+- Experiment: running a provider as sandboxed WebAssembly.
+- Security: SQLite upgraded past RUSTSEC-2026-0459; review in
+  `docs/security-review.md`.
+
 ### Phase 5 — desktop, web and iOS
 
 - Desktop (GPUI): browse, search, library, history, details, settings and a
