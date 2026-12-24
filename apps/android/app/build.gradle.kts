@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "dev.kynx.rustoon"
-    compileSdk = 37
+    // Compose 1.13 needs API 37.1 or later to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.kynx.rustoon"
