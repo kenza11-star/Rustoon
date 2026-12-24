@@ -344,15 +344,31 @@ mod tests {
     #[ignore = "needs the network"]
     async fn live_api_still_matches() {
         let provider = PepperCarrot::new().unwrap();
+        let catalog = provider.search("", Some("en")).await.unwrap();
+        assert_eq!(catalog.len(), 1);
+        let details = provider.details(&id("en")).await.unwrap();
+        assert_eq!(details.license.name, "CC-BY-4.0");
         let chapters = provider.chapters(&id("en")).await.unwrap();
         assert!(chapters.len() > 30, "found {}", chapters.len());
+
+        // Every page of the first episode, checked to be a real picture.
         let pages = provider.pages(&id("en"), &chapters[0].id).await.unwrap();
-        let PageSource::Https { url } = &pages[1].source else {
-            panic!("expected an address");
-        };
-        let target = std::env::temp_dir().join("rustoon-live-page");
-        provider.download(url, target.clone()).await.unwrap();
-        assert!(std::fs::metadata(&target).unwrap().len() > 1_000);
-        std::fs::remove_file(target).unwrap();
+        assert!(pages.len() > 2, "found {}", pages.len());
+        for page in &pages {
+            let PageSource::Https { url } = &page.source else {
+                panic!("expected an address");
+            };
+            let target = std::env::temp_dir().join(format!("rustoon-live-{}", page.index));
+            provider.download(url, target.clone()).await.unwrap();
+            let bytes = std::fs::read(&target).unwrap();
+            assert!(
+                bytes.starts_with(&[0xFF, 0xD8, 0xFF]) || bytes.starts_with(b"GIF8"),
+                "page {} is not an image",
+                page.index
+            );
+            assert!(bytes.len() > 10_000, "page {} is tiny", page.index);
+            println!("page {}: {} bytes from {url}", page.index, bytes.len());
+            std::fs::remove_file(target).unwrap();
+        }
     }
 }

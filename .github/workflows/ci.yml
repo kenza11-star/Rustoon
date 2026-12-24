@@ -39,10 +39,9 @@ jobs:
           cargo install cargo-audit --locked
           cargo audit 2>&1 | tee ci-out/audit.log
           cargo audit -f apps/desktop/Cargo.lock 2>&1 | tee -a ci-out/audit.log
-      - name: Check the Pepper&Carrot API live (informational)
-        continue-on-error: true
+      - name: Check the real Pepper&Carrot source
         run: |
-          cargo test -p rustoon-provider-peppercarrot -- --ignored 2>&1 | tee ci-out/live-api.log
+          cargo test -p rustoon-provider-peppercarrot -- --ignored --nocapture 2>&1 | tee ci-out/live-api.log
       - name: Commit the root lockfile if it is missing
         run: bash tools/ci-commit-lockfile.sh Cargo.lock
       - name: Publish logs
