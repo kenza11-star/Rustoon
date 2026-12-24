@@ -4,6 +4,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p ci-out
 
+# Keep the system's one-time full screen hint out of the screenshots.
+adb shell settings put secure immersive_mode_confirmations confirmed
+
 (cd apps/android && gradle --no-daemon --console=plain connectedDebugAndroidTest) 2>&1 |
   tee ci-out/instrumented.log
 result=${PIPESTATUS[0]}

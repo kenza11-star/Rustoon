@@ -38,6 +38,8 @@ class RealSourceFlowTest {
         await(hasText(SOURCE))
         compose.onNodeWithText(SOURCE).performScrollTo().performClick()
         await(hasText(TITLE))
+        // Gives the covers, which load one by one, time to appear.
+        Thread.sleep(8_000)
         screenshot("real-1-catalog")
 
         compose.onNodeWithText(TITLE).performClick()

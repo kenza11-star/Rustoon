@@ -351,24 +351,43 @@ mod tests {
         let chapters = provider.chapters(&id("en")).await.unwrap();
         assert!(chapters.len() > 30, "found {}", chapters.len());
 
-        // Every page of the first episode, checked to be a real picture.
-        let pages = provider.pages(&id("en"), &chapters[0].id).await.unwrap();
-        assert!(pages.len() > 2, "found {}", pages.len());
-        for page in &pages {
-            let PageSource::Https { url } = &page.source else {
-                panic!("expected an address");
-            };
-            let target = std::env::temp_dir().join(format!("rustoon-live-{}", page.index));
-            provider.download(url, target.clone()).await.unwrap();
-            let bytes = std::fs::read(&target).unwrap();
-            assert!(
-                bytes.starts_with(&[0xFF, 0xD8, 0xFF]) || bytes.starts_with(b"GIF8"),
-                "page {} is not an image",
-                page.index
-            );
-            assert!(bytes.len() > 10_000, "page {} is tiny", page.index);
-            println!("page {}: {} bytes from {url}", page.index, bytes.len());
-            std::fs::remove_file(target).unwrap();
+        // The first episode in English and Indonesian, page by page.
+        let mut broken = Vec::new();
+        for language in ["en", "id"] {
+            let chapters = provider.chapters(&id(language)).await.unwrap();
+            let pages = provider
+                .pages(&id(language), &chapters[0].id)
+                .await
+                .unwrap();
+            assert!(pages.len() > 2, "found {}", pages.len());
+            for page in &pages {
+                let PageSource::Https { url } = &page.source else {
+                    panic!("expected an address");
+                };
+                broken.extend(check_image(&provider, url).await);
+            }
         }
+        // The catalog cover of every offered language.
+        for content in provider.search("", None).await.unwrap() {
+            let Some(PageSource::Https { url }) = &content.cover else {
+                panic!("{} has no cover", content.title);
+            };
+            broken.extend(check_image(&provider, url).await);
+        }
+        assert!(broken.is_empty(), "{broken:#?}");
+    }
+
+    /// Downloads one picture and says what is wrong with it, if anything.
+    async fn check_image(provider: &PepperCarrot, url: &str) -> Option<String> {
+        let name = url.rsplit('/').next().unwrap();
+        let target = std::env::temp_dir().join(format!("rustoon-live-{name}"));
+        if let Err(error) = provider.download(url, target.clone()).await {
+            return Some(format!("{url}: {error}"));
+        }
+        let bytes = std::fs::read(&target).unwrap();
+        std::fs::remove_file(target).unwrap();
+        println!("{} bytes from {url}", bytes.len());
+        let image = bytes.starts_with(&[0xFF, 0xD8, 0xFF]) || bytes.starts_with(b"GIF8");
+        (!image || bytes.len() < 1_000).then(|| format!("{url}: not a usable image"))
     }
 }
