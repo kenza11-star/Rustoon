@@ -9,6 +9,7 @@ use rustoon_storage::Database;
 
 fn content(id: &str) -> Content {
     Content {
+        meta: Default::default(),
         key: ContentKey::new("demo", id).unwrap(),
         title: format!("Title {id}"),
         authors: vec![],

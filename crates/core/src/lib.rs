@@ -3,6 +3,7 @@
 
 mod links;
 mod offline;
+mod shelf;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,13 +21,18 @@ use rustoon_storage::Database;
 pub use links::{LinkedSource, linked_sources};
 pub use rustoon_application::{DownloadJob, RestoreSummary};
 pub use rustoon_domain::{
-    Background, Bookmark, Chapter, Content, ContentKey, CoreError, FitMode, LibraryEntry, License,
-    PageRef, PageSource, ProviderId, ReaderSettings, ReadingDirection, ReadingMode,
-    ReadingProgress, Result, SourceId,
+    Background, Bookmark, Chapter, Content, ContentKey, ContentMeta, ContentType, CoreError,
+    FitMode, LibraryEntry, License, PageRef, PageSource, ProviderId, PublicationStatus,
+    ReaderSettings, ReadingDirection, ReadingMode, ReadingProgress, ReadingStatus, Result,
+    SourceId,
 };
 pub use rustoon_provider_api::{Capability, ContentCategory, PROVIDER_API_VERSION, SourceKind};
 pub use rustoon_provider_manager::{Health, SearchFailure, SearchOutcome};
 pub use rustoon_reader::{Side, Step, adjacent_chapter, prefetch_window, step};
+pub use shelf::{
+    DiscoverFilter, Discovery, DownloadItem, HomeFeed, RefreshFailure, RefreshReport, ShelfItem,
+    SortOrder, UpdateItem,
+};
 
 /// Upper bound for cached page images.
 const CACHE_QUOTA_BYTES: u64 = 256 * 1024 * 1024;

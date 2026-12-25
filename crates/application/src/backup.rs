@@ -7,11 +7,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rustoon_domain::{
-    Bookmark, Chapter, Content, ContentKey, CoreError, ReaderSettings, ReadingProgress, Result,
+    Bookmark, Chapter, Content, ContentKey, CoreError, ReaderSettings, ReadingProgress,
+    ReadingStatus, Result, SourceId,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{BookmarkStore, ContentStore, LibraryStore, ProgressStore, SettingsStore, unix_ms_now};
+use crate::{
+    BookmarkStore, ContentStore, LibraryStore, ProgressStore, SettingsStore, ShelfStore,
+    unix_ms_now,
+};
 
 const FORMAT: &str = "rustoon-backup";
 const VERSION: u32 = 1;
@@ -25,6 +29,8 @@ struct Backup {
     created_at_unix_ms: i64,
     settings: ReaderSettings,
     titles: Vec<TitleBackup>,
+    #[serde(default)]
+    categories: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -34,6 +40,12 @@ struct TitleBackup {
     added_to_library_unix_ms: Option<i64>,
     progress: Vec<ReadingProgress>,
     bookmarks: Vec<Bookmark>,
+    #[serde(default)]
+    status: ReadingStatus,
+    #[serde(default)]
+    title_categories: Vec<String>,
+    #[serde(default)]
+    read_chapters: Vec<SourceId>,
 }
 
 /// What a backup contained.
@@ -58,7 +70,7 @@ fn count(n: usize) -> u32 {
 
 impl<S> BackupService<S>
 where
-    S: ContentStore + LibraryStore + ProgressStore + SettingsStore + BookmarkStore,
+    S: ContentStore + LibraryStore + ProgressStore + SettingsStore + BookmarkStore + ShelfStore,
 {
     pub fn new(store: Arc<S>) -> Self {
         Self { store }
@@ -72,6 +84,9 @@ where
             added_to_library_unix_ms: None,
             progress: Vec::new(),
             bookmarks: Vec::new(),
+            status: ReadingStatus::default(),
+            title_categories: Vec::new(),
+            read_chapters: Vec::new(),
         };
         for entry in self.store.library()? {
             let mut title = empty(entry.content);
@@ -103,6 +118,9 @@ where
         }
         for (key, title) in &mut titles {
             title.chapters = self.store.chapters(key)?;
+            title.status = self.store.reading_status(key)?;
+            title.title_categories = self.store.title_categories(key)?;
+            title.read_chapters = self.store.read_chapters(key)?;
         }
         serde_json::to_string(&Backup {
             format: FORMAT.into(),
@@ -110,6 +128,7 @@ where
             created_at_unix_ms: unix_ms_now(),
             settings: self.store.reader_settings()?,
             titles: titles.into_values().collect(),
+            categories: self.store.categories()?,
         })
         .map_err(|e| CoreError::Storage(format!("cannot write the backup: {e}")))
     }
@@ -136,16 +155,27 @@ where
                 self.store.replace_chapters(&key, &title.chapters)?;
             }
             if let Some(added) = title.added_to_library_unix_ms {
+                // What is on the device now wins over the file.
+                let known = self.store.in_library(&key)?;
                 self.store.add_to_library(&key, added)?;
+                if !known {
+                    self.store.set_reading_status(&key, title.status)?;
+                    self.store
+                        .set_title_categories(&key, &title.title_categories)?;
+                }
             }
             for progress in &title.progress {
                 self.store.save_progress(progress)?;
                 summary.progress += 1;
             }
+            self.store.set_read(&key, &title.read_chapters, true)?;
             for bookmark in &title.bookmarks {
                 self.store.add_bookmark(bookmark)?;
                 summary.bookmarks += 1;
             }
+        }
+        for category in &backup.categories {
+            self.store.create_category(category)?;
         }
         self.store.save_reader_settings(&backup.settings)?;
         Ok(summary)

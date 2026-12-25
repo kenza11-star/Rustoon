@@ -4,8 +4,9 @@ use std::sync::Arc;
 use rustoon_core::{ProviderId, Rustoon, SourceId};
 
 use crate::types::{
-    ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, DownloadStatus, HistoryEntry,
-    Progress, ProviderInfo, ReaderSettings, RestoreSummary,
+    ApiError, BrowseResult, ChapterInfo, ContentInfo, ContentRef, DiscoverFilter, Discovery,
+    DownloadEntry, DownloadStatus, HistoryEntry, HomeFeed, Progress, ProviderInfo, ReaderSettings,
+    ReadingStatus, RefreshReport, RestoreSummary, ShelfItem, UpdateEntry,
 };
 
 /// The application as seen by Kotlin and Swift. Synchronous methods do disk
@@ -283,5 +284,118 @@ impl RustoonCore {
     pub fn clear_cache(&self) -> Result<(), ApiError> {
         self.app.clear_cache()?;
         Ok(())
+    }
+
+    pub fn shelf(&self) -> Result<Vec<ShelfItem>, ApiError> {
+        Ok(self.app.shelf()?.into_iter().map(Into::into).collect())
+    }
+
+    pub fn reading_status(&self, content: ContentRef) -> Result<ReadingStatus, ApiError> {
+        Ok(self.app.reading_status(&content.key()?)?.into())
+    }
+
+    /// Adds the title to the library when needed.
+    pub fn set_reading_status(
+        &self,
+        content: ContentRef,
+        status: ReadingStatus,
+    ) -> Result<(), ApiError> {
+        self.app
+            .set_reading_status(&content.key()?, status.into())?;
+        Ok(())
+    }
+
+    pub fn categories(&self) -> Result<Vec<String>, ApiError> {
+        Ok(self.app.categories()?)
+    }
+
+    pub fn create_category(&self, name: String) -> Result<(), ApiError> {
+        Ok(self.app.create_category(&name)?)
+    }
+
+    pub fn delete_category(&self, name: String) -> Result<(), ApiError> {
+        Ok(self.app.delete_category(&name)?)
+    }
+
+    pub fn title_categories(&self, content: ContentRef) -> Result<Vec<String>, ApiError> {
+        Ok(self.app.title_categories(&content.key()?)?)
+    }
+
+    pub fn set_title_categories(
+        &self,
+        content: ContentRef,
+        names: Vec<String>,
+    ) -> Result<(), ApiError> {
+        Ok(self.app.set_title_categories(&content.key()?, &names)?)
+    }
+
+    pub fn read_chapters(&self, content: ContentRef) -> Result<Vec<String>, ApiError> {
+        let ids = self.app.read_chapters(&content.key()?)?;
+        Ok(ids.into_iter().map(Into::into).collect())
+    }
+
+    pub fn set_chapters_read(
+        &self,
+        content: ContentRef,
+        chapter_ids: Vec<String>,
+        read: bool,
+    ) -> Result<(), ApiError> {
+        let ids = chapter_ids
+            .into_iter()
+            .map(SourceId::new)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(self.app.set_chapters_read(&content.key()?, &ids, read)?)
+    }
+
+    pub async fn refresh_library(&self) -> Result<RefreshReport, ApiError> {
+        Ok(self.app.refresh_library().await?.into())
+    }
+
+    /// New chapters of library titles, newest first.
+    pub fn updates(&self, limit: u32) -> Result<Vec<UpdateEntry>, ApiError> {
+        Ok(self
+            .app
+            .updates(limit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub async fn discover(
+        &self,
+        query: String,
+        filter: DiscoverFilter,
+    ) -> Result<Discovery, ApiError> {
+        let filter = rustoon_core::DiscoverFilter {
+            provider: filter.provider_id.map(ProviderId::new).transpose()?,
+            language: filter.language,
+            genre: filter.genre,
+            content_type: filter.content_type.map(Into::into),
+            sort: filter.sort.into(),
+        };
+        Ok(self.app.discover(&query, &filter).await?.into())
+    }
+
+    /// The home screen, preferring editions in `language`.
+    pub async fn home(&self, language: Option<String>) -> Result<HomeFeed, ApiError> {
+        Ok(self.app.home(language.as_deref()).await?.into())
+    }
+
+    /// Moves a library title to another title, keeping the reading state.
+    pub async fn migrate(&self, from: ContentRef, to: ContentRef) -> Result<(), ApiError> {
+        Ok(self.app.migrate(&from.key()?, &to.key()?).await?)
+    }
+
+    pub fn download_items(&self) -> Result<Vec<DownloadEntry>, ApiError> {
+        Ok(self
+            .app
+            .download_items()?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn offline_size_bytes(&self) -> u64 {
+        self.app.offline_size_bytes()
     }
 }

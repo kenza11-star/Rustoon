@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{ContentKey, PageSource};
+use crate::{ContentKey, ContentMeta, PageSource};
 
 /// Permission under which a provider offers a title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,4 +22,6 @@ pub struct Content {
     pub cover: Option<PageSource>,
     pub language: Option<String>,
     pub license: License,
+    #[serde(default)]
+    pub meta: ContentMeta,
 }

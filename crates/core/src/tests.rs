@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use async_trait::async_trait;
 use rustoon_provider_api::{Capability, ProviderManifest};
@@ -73,6 +73,7 @@ async fn a_chapter_is_read_one_page_file_at_a_time() {
 struct Flaky {
     manifest: ProviderManifest,
     online: AtomicBool,
+    chapter_count: AtomicU32,
 }
 
 impl Flaky {
@@ -99,6 +100,7 @@ impl Flaky {
                 attribution: "test".into(),
             },
             online: AtomicBool::new(true),
+            chapter_count: AtomicU32::new(1),
         }
     }
 
@@ -112,6 +114,7 @@ impl Flaky {
 
     fn content() -> Content {
         Content {
+            meta: Default::default(),
             key: ContentKey::new("flaky", "t").unwrap(),
             title: "Flaky title".into(),
             authors: vec![],
@@ -146,13 +149,17 @@ impl Provider for Flaky {
     }
     async fn chapters(&self, _: &SourceId) -> Result<Vec<Chapter>> {
         self.check()?;
-        Ok(vec![Chapter {
-            content: Self::content().key,
-            id: SourceId::new("1")?,
-            order: 1,
-            title: "One".into(),
-            language: None,
-        }])
+        (1..=self.chapter_count.load(Ordering::SeqCst))
+            .map(|n| {
+                Ok(Chapter {
+                    content: Self::content().key,
+                    id: SourceId::new(n.to_string())?,
+                    order: n,
+                    title: format!("Chapter {n}"),
+                    language: None,
+                })
+            })
+            .collect()
     }
     async fn pages(&self, _: &SourceId, _: &SourceId) -> Result<Vec<PageRef>> {
         self.check()?;
@@ -445,4 +452,109 @@ fn linked_sources_are_links_only() {
             "no provider may request {host}"
         );
     }
+}
+
+fn open_flaky(dir: &Path) -> (Rustoon, Arc<Flaky>) {
+    let flaky = Arc::new(Flaky::new());
+    let app = Rustoon::open_with(dir, dir, vec![flaky.clone()]).unwrap();
+    (app, flaky)
+}
+
+#[tokio::test]
+async fn only_chapters_that_appear_later_are_updates() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, flaky) = open_flaky(dir.path());
+    let key = app.search(None, "", None).await.unwrap().results[0]
+        .key
+        .clone();
+    app.chapters(&key).await.unwrap();
+    app.library.add(&key).unwrap();
+    assert!(
+        app.updates(50).unwrap().is_empty(),
+        "the first list is known"
+    );
+    assert_eq!(app.shelf().unwrap()[0].unread_count, 1);
+
+    flaky.chapter_count.store(3, Ordering::SeqCst);
+    let report = app.refresh_library().await.unwrap();
+    assert_eq!((report.checked, report.new_chapters), (1, 2));
+    let updates = app.updates(50).unwrap();
+    assert_eq!(updates.len(), 2);
+    assert!(!updates[0].read);
+    assert!(app.shelf().unwrap()[0].has_new);
+    assert_eq!(app.refresh_library().await.unwrap().new_chapters, 0);
+
+    flaky.online.store(false, Ordering::SeqCst);
+    let report = app.refresh_library().await.unwrap();
+    assert_eq!(report.failures.len(), 1);
+    assert_eq!(app.shelf().unwrap()[0].chapter_count, 3);
+}
+
+#[tokio::test]
+async fn reading_state_is_kept_backed_up_and_migrated() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let (key, chapter) = first_sample(&app).await;
+    app.reader
+        .save_progress(key.clone(), chapter.clone(), 7, 8, 0.0)
+        .unwrap();
+    assert_eq!(app.read_chapters(&key).unwrap(), vec![chapter.clone()]);
+    app.set_title_categories(&key, &[" Favourites ".into()])
+        .unwrap();
+    app.set_reading_status(&key, ReadingStatus::OnHold).unwrap();
+    assert_eq!(app.title_categories(&key).unwrap(), vec!["Favourites"]);
+    assert!(app.create_category("  ").is_err());
+
+    let backup = app.backup.export().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let restored = open(other.path());
+    restored.backup.restore(&backup).unwrap();
+    assert_eq!(
+        restored.reading_status(&key).unwrap(),
+        ReadingStatus::OnHold
+    );
+    assert_eq!(restored.title_categories(&key).unwrap(), vec!["Favourites"]);
+    assert_eq!(restored.read_chapters(&key).unwrap(), vec![chapter]);
+
+    let demo = ProviderId::new("demo").unwrap();
+    let target = app
+        .search(Some(&demo), "", None)
+        .await
+        .unwrap()
+        .results
+        .into_iter()
+        .map(|c| c.key)
+        .find(|k| *k != key)
+        .unwrap();
+    app.migrate(&key, &target).await.unwrap();
+    let shelf = app.shelf().unwrap();
+    assert_eq!(shelf.len(), 1);
+    assert_eq!(shelf[0].content.key, target);
+    assert_eq!(shelf[0].status, ReadingStatus::OnHold);
+    assert_eq!(app.read_chapters(&target).unwrap().len(), 1);
+    assert_eq!(
+        app.reader
+            .latest_progress(&target)
+            .unwrap()
+            .unwrap()
+            .page_index,
+        7
+    );
+}
+
+#[tokio::test]
+async fn discovery_filters_by_what_sources_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let demo = ProviderId::new("demo").unwrap();
+    let mut filter = DiscoverFilter {
+        provider: Some(demo),
+        sort: SortOrder::TitleDescending,
+        ..DiscoverFilter::default()
+    };
+    let all = app.discover("", &filter).await.unwrap();
+    assert_eq!(all.genres, vec!["Sample"]);
+    assert!(all.results.windows(2).all(|w| w[0].title >= w[1].title));
+    filter.content_type = Some(ContentType::Manhwa);
+    assert!(app.discover("", &filter).await.unwrap().results.is_empty());
 }

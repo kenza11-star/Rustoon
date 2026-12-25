@@ -9,8 +9,8 @@ mod settings_service;
 pub use backup::{BackupService, MAX_BACKUP_BYTES, RestoreSummary};
 pub use library_service::LibraryService;
 pub use ports::{
-    BookmarkStore, ContentStore, DownloadJob, DownloadStore, LibraryStore, PageListStore,
-    ProgressStore, ProviderStateStore, SettingsStore,
+    BookmarkStore, ContentStore, DownloadJob, DownloadStore, LibraryStore, NewChapter,
+    PageListStore, ProgressStore, ProviderStateStore, SettingsStore, ShelfStore,
 };
 pub use reader_service::ReaderService;
 pub use settings_service::SettingsService;

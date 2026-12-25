@@ -257,6 +257,7 @@ mod tests {
                 Behaviour::Hangs => std::future::pending().await,
             };
             Ok(vec![Content {
+                meta: Default::default(),
                 key: ContentKey::new(owner, "t")?,
                 title: "t".into(),
                 authors: vec![],

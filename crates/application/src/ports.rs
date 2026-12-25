@@ -1,6 +1,6 @@
 use rustoon_domain::{
     Bookmark, Chapter, Content, ContentKey, LibraryEntry, PageRef, ProviderId, ReaderSettings,
-    ReadingProgress, Result, SourceId,
+    ReadingProgress, ReadingStatus, Result, SourceId,
 };
 
 pub trait ContentStore {
@@ -92,4 +92,28 @@ pub trait DownloadStore {
     fn save_download_job(&self, job: &DownloadJob) -> Result<()>;
     fn remove_download_job(&self, key: &ContentKey, chapter_id: &SourceId) -> Result<()>;
     fn download_jobs(&self) -> Result<Vec<DownloadJob>>;
+}
+
+/// A chapter that appeared after its title was already known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewChapter {
+    pub content: ContentKey,
+    pub chapter_id: SourceId,
+    pub found_at_unix_ms: i64,
+}
+
+/// What the user keeps about titles beyond reading positions.
+pub trait ShelfStore {
+    fn reading_status(&self, key: &ContentKey) -> Result<ReadingStatus>;
+    /// Fails when the title is not in the library.
+    fn set_reading_status(&self, key: &ContentKey, status: ReadingStatus) -> Result<()>;
+    fn categories(&self) -> Result<Vec<String>>;
+    fn create_category(&self, name: &str) -> Result<()>;
+    fn delete_category(&self, name: &str) -> Result<()>;
+    fn title_categories(&self, key: &ContentKey) -> Result<Vec<String>>;
+    fn set_title_categories(&self, key: &ContentKey, names: &[String]) -> Result<()>;
+    fn set_read(&self, key: &ContentKey, chapters: &[SourceId], read: bool) -> Result<()>;
+    fn read_chapters(&self, key: &ContentKey) -> Result<Vec<SourceId>>;
+    /// New chapters of library titles, newest first.
+    fn new_chapters(&self, limit: u32) -> Result<Vec<NewChapter>>;
 }

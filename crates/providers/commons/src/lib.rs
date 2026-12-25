@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use rustoon_domain::{
-    Chapter, Content, ContentKey, CoreError, License, PageRef, PageSource, ProviderId, Result,
-    SourceId,
+    Chapter, Content, ContentKey, ContentMeta, ContentType, CoreError, License, PageRef,
+    PageSource, ProviderId, Result, SourceId,
 };
 use rustoon_network::{HttpClient, NetworkPolicy};
 use rustoon_provider_api::{
@@ -225,6 +225,16 @@ impl Commons {
             .find_map(|name| files.get(*name))
             .ok_or_else(|| CoreError::NotPermitted("no file is marked as public domain".into()))?;
         Ok(Content {
+            meta: ContentMeta {
+                artists: vec![work.author.into()],
+                content_type: Some(ContentType::ComicStrip),
+                available_languages: vec!["en".into()],
+                source_url: Some(format!(
+                    "https://commons.wikimedia.org/wiki/File:{}",
+                    work.chapters[0].files[0].replace(' ', "_")
+                )),
+                ..ContentMeta::default()
+            },
             key: ContentKey::new(PROVIDER_ID, work.id)?,
             title: work.title.into(),
             authors: vec![work.author.into()],

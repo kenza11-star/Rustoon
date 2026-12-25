@@ -66,6 +66,13 @@ pub struct ContentInfo {
     pub license_name: String,
     pub attribution: Option<String>,
     pub allows_offline: bool,
+    pub alternative_titles: Vec<String>,
+    pub artists: Vec<String>,
+    pub genres: Vec<String>,
+    pub content_type: Option<ContentType>,
+    pub publication_status: Option<PublicationStatus>,
+    pub available_languages: Vec<String>,
+    pub source_url: Option<String>,
 }
 
 impl From<core::Content> for ContentInfo {
@@ -79,6 +86,13 @@ impl From<core::Content> for ContentInfo {
             license_name: c.license.name,
             attribution: c.license.attribution,
             allows_offline: c.license.allows_offline,
+            alternative_titles: c.meta.alternative_titles,
+            artists: c.meta.artists,
+            genres: c.meta.genres,
+            content_type: c.meta.content_type.map(Into::into),
+            publication_status: c.meta.status.map(Into::into),
+            available_languages: c.meta.available_languages,
+            source_url: c.meta.source_url,
         }
     }
 }
@@ -161,6 +175,31 @@ mirrored_enum!(FitMode {
     Screen
 });
 mirrored_enum!(Background { Black, Gray, White });
+mirrored_enum!(ContentType {
+    Manga,
+    Manhwa,
+    Manhua,
+    Webtoon,
+    Webcomic,
+    ComicStrip
+});
+mirrored_enum!(PublicationStatus {
+    Ongoing,
+    Completed,
+    Hiatus
+});
+mirrored_enum!(ReadingStatus {
+    Reading,
+    Completed,
+    PlanToRead,
+    OnHold,
+    Dropped
+});
+mirrored_enum!(SortOrder {
+    Source,
+    TitleAscending,
+    TitleDescending
+});
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ReaderSettings {
@@ -417,6 +456,161 @@ impl From<core::DownloadJob> for DownloadStatus {
             chapter_id: job.chapter_id.into(),
             completed: job.completed,
             total: job.total,
+        }
+    }
+}
+
+fn list<T, U: From<T>>(items: Vec<T>) -> Vec<U> {
+    items.into_iter().map(Into::into).collect()
+}
+
+fn failures(items: Vec<core::SearchFailure>) -> Vec<ProviderFailure> {
+    items
+        .into_iter()
+        .map(|f| ProviderFailure {
+            provider_id: f.provider_id.into(),
+            provider_name: f.provider_name,
+            message: f.error.to_string(),
+        })
+        .collect()
+}
+
+/// A title in the library.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ShelfItem {
+    pub content: ContentInfo,
+    pub status: ReadingStatus,
+    pub categories: Vec<String>,
+    pub chapter_count: u32,
+    pub unread_count: u32,
+    pub has_new: bool,
+    pub added_at_unix_ms: i64,
+    pub last_read_unix_ms: Option<i64>,
+}
+
+impl From<core::ShelfItem> for ShelfItem {
+    fn from(item: core::ShelfItem) -> Self {
+        Self {
+            content: item.content.into(),
+            status: item.status.into(),
+            categories: item.categories,
+            chapter_count: item.chapter_count,
+            unread_count: item.unread_count,
+            has_new: item.has_new,
+            added_at_unix_ms: item.added_at_unix_ms,
+            last_read_unix_ms: item.last_read_unix_ms,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UpdateEntry {
+    pub content: ContentInfo,
+    pub chapter: ChapterInfo,
+    /// When the app first saw the chapter, not its publication date.
+    pub found_at_unix_ms: i64,
+    pub read: bool,
+    pub download: Option<DownloadStatus>,
+}
+
+impl From<core::UpdateItem> for UpdateEntry {
+    fn from(item: core::UpdateItem) -> Self {
+        Self {
+            content: item.content.into(),
+            chapter: item.chapter.into(),
+            found_at_unix_ms: item.found_at_unix_ms,
+            read: item.read,
+            download: item.download.map(Into::into),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RefreshReport {
+    pub checked: u32,
+    pub new_chapters: u32,
+    /// How many titles could not be checked, and the first reason.
+    pub failed: u32,
+    pub message: Option<String>,
+}
+
+impl From<core::RefreshReport> for RefreshReport {
+    fn from(r: core::RefreshReport) -> Self {
+        Self {
+            checked: r.checked,
+            new_chapters: r.new_chapters,
+            failed: u32::try_from(r.failures.len()).unwrap_or(u32::MAX),
+            message: r.failures.first().map(|f| f.error.to_string()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DiscoverFilter {
+    pub provider_id: Option<String>,
+    pub language: Option<String>,
+    pub genre: Option<String>,
+    pub content_type: Option<ContentType>,
+    pub sort: SortOrder,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Discovery {
+    pub items: Vec<ContentInfo>,
+    pub failures: Vec<ProviderFailure>,
+    pub languages: Vec<String>,
+    pub genres: Vec<String>,
+    pub content_types: Vec<ContentType>,
+}
+
+impl From<core::Discovery> for Discovery {
+    fn from(d: core::Discovery) -> Self {
+        Self {
+            items: list(d.results),
+            failures: failures(d.failures),
+            languages: d.languages,
+            genres: d.genres,
+            content_types: list(d.content_types),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct HomeFeed {
+    pub continue_reading: Vec<HistoryEntry>,
+    pub featured: Option<ContentInfo>,
+    pub recently_updated: Vec<ContentInfo>,
+    pub catalog: Vec<ContentInfo>,
+    pub recommended: Vec<ContentInfo>,
+    pub failures: Vec<ProviderFailure>,
+}
+
+impl From<core::HomeFeed> for HomeFeed {
+    fn from(h: core::HomeFeed) -> Self {
+        Self {
+            continue_reading: list(h.continue_reading),
+            featured: h.featured.map(Into::into),
+            recently_updated: list(h.recently_updated),
+            catalog: list(h.catalog),
+            recommended: list(h.recommended),
+            failures: failures(h.failures),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadEntry {
+    pub content: ContentInfo,
+    pub chapter_title: String,
+    pub status: DownloadStatus,
+}
+
+impl From<core::DownloadItem> for DownloadEntry {
+    fn from(item: core::DownloadItem) -> Self {
+        Self {
+            content: item.content.into(),
+            chapter_title: item.chapter_title,
+            status: item.job.into(),
         }
     }
 }

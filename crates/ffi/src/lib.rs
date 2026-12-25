@@ -24,7 +24,7 @@ pub fn linked_sources() -> Vec<LinkedSource> {
 }
 
 /// Version of the exported mobile API. Bump on breaking changes.
-pub const API_VERSION: u32 = 7;
+pub const API_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum HealthStatus {

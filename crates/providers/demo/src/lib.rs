@@ -59,6 +59,10 @@ fn key(id: &str) -> ContentKey {
 
 fn to_content(title: &Title) -> Content {
     Content {
+        meta: rustoon_domain::ContentMeta {
+            genres: vec!["Sample".into()],
+            ..Default::default()
+        },
         key: key(title.id),
         title: title.title.into(),
         authors: vec!["Rustoon".into()],

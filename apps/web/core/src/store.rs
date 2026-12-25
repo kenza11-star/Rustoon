@@ -7,11 +7,12 @@ use std::cmp::Reverse;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rustoon_application::{
-    BookmarkStore, ContentStore, LibraryStore, ProgressStore, SettingsStore,
+    BookmarkStore, ContentStore, LibraryStore, NewChapter, ProgressStore, SettingsStore,
+    ShelfStore, unix_ms_now,
 };
 use rustoon_domain::{
     Bookmark, Chapter, Content, ContentKey, CoreError, LibraryEntry, ReaderSettings,
-    ReadingProgress, Result, SourceId,
+    ReadingProgress, ReadingStatus, Result, SourceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,17 @@ struct State {
     progress: Vec<ReadingProgress>,
     bookmarks: Vec<Bookmark>,
     settings: ReaderSettings,
+    #[serde(default)]
+    statuses: Vec<(ContentKey, ReadingStatus)>,
+    #[serde(default)]
+    categories: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    title_categories: Vec<(ContentKey, String)>,
+    #[serde(default)]
+    read: Vec<(ContentKey, SourceId)>,
+    /// Content, chapter, first seen, and whether it appeared later.
+    #[serde(default)]
+    chapter_log: Vec<(ContentKey, SourceId, i64, bool)>,
 }
 
 pub struct MemoryStore(Mutex<State>);
@@ -88,7 +100,16 @@ impl ContentStore for MemoryStore {
         }
         let mut state = self.lock();
         state.chapters.retain(|c| &c.content != key);
+        let seen_before = state.chapter_log.iter().any(|(k, ..)| k == key);
         for chapter in chapters {
+            if !state
+                .chapter_log
+                .iter()
+                .any(|(k, id, ..)| k == key && id == &chapter.id)
+            {
+                let entry = (key.clone(), chapter.id.clone(), unix_ms_now(), seen_before);
+                state.chapter_log.push(entry);
+            }
             state
                 .chapters
                 .retain(|c| &c.content != key || c.id != chapter.id);
@@ -120,7 +141,10 @@ impl LibraryStore for MemoryStore {
     }
 
     fn remove_from_library(&self, key: &ContentKey) -> Result<()> {
-        self.lock().library.retain(|(k, _)| k != key);
+        let mut state = self.lock();
+        state.library.retain(|(k, _)| k != key);
+        state.statuses.retain(|(k, _)| k != key);
+        state.title_categories.retain(|(k, _)| k != key);
         Ok(())
     }
 
@@ -151,6 +175,12 @@ impl LibraryStore for MemoryStore {
 impl ProgressStore for MemoryStore {
     fn save_progress(&self, progress: &ReadingProgress) -> Result<()> {
         let mut state = self.lock();
+        if progress.page_index + 1 >= progress.page_count {
+            let mark = (progress.content.clone(), progress.chapter_id.clone());
+            if !state.read.contains(&mark) {
+                state.read.push(mark);
+            }
+        }
         let stored = state
             .progress
             .iter_mut()
@@ -271,5 +301,127 @@ impl BookmarkStore for MemoryStore {
             ))
         });
         Ok(all)
+    }
+}
+
+impl ShelfStore for MemoryStore {
+    fn reading_status(&self, key: &ContentKey) -> Result<ReadingStatus> {
+        Ok(self
+            .lock()
+            .statuses
+            .iter()
+            .find(|(k, _)| k == key)
+            .map_or_else(ReadingStatus::default, |(_, status)| *status))
+    }
+
+    fn set_reading_status(&self, key: &ContentKey, status: ReadingStatus) -> Result<()> {
+        let mut state = self.lock();
+        if !state.library.iter().any(|(k, _)| k == key) {
+            return Err(CoreError::NotFound);
+        }
+        state.statuses.retain(|(k, _)| k != key);
+        state.statuses.push((key.clone(), status));
+        Ok(())
+    }
+
+    fn categories(&self) -> Result<Vec<String>> {
+        let mut names: Vec<String> = self.lock().categories.iter().cloned().collect();
+        names.sort_by_key(|n| n.to_ascii_lowercase());
+        Ok(names)
+    }
+
+    fn create_category(&self, name: &str) -> Result<()> {
+        self.lock().categories.insert(name.to_owned());
+        Ok(())
+    }
+
+    fn delete_category(&self, name: &str) -> Result<()> {
+        let mut state = self.lock();
+        state.categories.remove(name);
+        state.title_categories.retain(|(_, n)| n != name);
+        Ok(())
+    }
+
+    fn title_categories(&self, key: &ContentKey) -> Result<Vec<String>> {
+        let mut names: Vec<String> = self
+            .lock()
+            .title_categories
+            .iter()
+            .filter(|(k, _)| k == key)
+            .map(|(_, name)| name.clone())
+            .collect();
+        names.sort_by_key(|n| n.to_ascii_lowercase());
+        Ok(names)
+    }
+
+    fn set_title_categories(&self, key: &ContentKey, names: &[String]) -> Result<()> {
+        let mut state = self.lock();
+        if !names.is_empty() && !state.library.iter().any(|(k, _)| k == key) {
+            return Err(CoreError::NotFound);
+        }
+        state.title_categories.retain(|(k, _)| k != key);
+        for name in names {
+            state.categories.insert(name.clone());
+            let entry = (key.clone(), name.clone());
+            if !state.title_categories.contains(&entry) {
+                state.title_categories.push(entry);
+            }
+        }
+        Ok(())
+    }
+
+    fn set_read(&self, key: &ContentKey, chapters: &[SourceId], read: bool) -> Result<()> {
+        let mut state = self.lock();
+        state
+            .read
+            .retain(|(k, id)| k != key || !chapters.contains(id));
+        if read {
+            for chapter in chapters {
+                let mark = (key.clone(), chapter.clone());
+                if !state.read.contains(&mark) {
+                    state.read.push(mark);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn read_chapters(&self, key: &ContentKey) -> Result<Vec<SourceId>> {
+        let mut ids: Vec<SourceId> = self
+            .lock()
+            .read
+            .iter()
+            .filter(|(k, _)| k == key)
+            .map(|(_, id)| id.clone())
+            .collect();
+        ids.sort();
+        Ok(ids)
+    }
+
+    fn new_chapters(&self, limit: u32) -> Result<Vec<NewChapter>> {
+        let state = self.lock();
+        let mut found: Vec<(i64, u32, NewChapter)> = state
+            .chapter_log
+            .iter()
+            .filter(|(key, _, _, is_new)| *is_new && state.library.iter().any(|(k, _)| k == key))
+            .filter_map(|(key, id, at, _)| {
+                let chapter = state
+                    .chapters
+                    .iter()
+                    .find(|c| &c.content == key && &c.id == id)?;
+                let new = NewChapter {
+                    content: key.clone(),
+                    chapter_id: id.clone(),
+                    found_at_unix_ms: *at,
+                };
+                Some((*at, chapter.order, new))
+            })
+            .collect();
+        found.sort_by_key(|(at, order, _)| Reverse((*at, *order)));
+        Ok(found
+            .into_iter()
+            .take(limit as usize)
+            .map(|(_, _, new)| new)
+            .collect())
     }
 }

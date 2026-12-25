@@ -77,6 +77,15 @@ impl ContentStore for Database {
     fn replace_chapters(&self, key: &ContentKey, chapters: &[Chapter]) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction().map_err(storage_error)?;
+        // Chapters only count as new once the title's list has been seen before.
+        let seen_before: bool = transaction
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM chapter_log
+                 WHERE provider_id = ?1 AND content_id = ?2)",
+                params![key.provider_id.as_str(), key.content_id.as_str()],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
         transaction
             .execute(
                 "DELETE FROM chapters WHERE provider_id = ?1 AND content_id = ?2",
@@ -101,6 +110,18 @@ impl ContentStore for Database {
                         chapter.order,
                         chapter.title,
                         chapter.language
+                    ],
+                )
+                .map_err(storage_error)?;
+            transaction
+                .execute(
+                    "INSERT OR IGNORE INTO chapter_log VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        key.provider_id.as_str(),
+                        key.content_id.as_str(),
+                        chapter.id.as_str(),
+                        unix_ms_now(),
+                        seen_before
                     ],
                 )
                 .map_err(storage_error)?;

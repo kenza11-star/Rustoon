@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use rustoon_domain::{
-    Chapter, Content, ContentKey, CoreError, License, PageRef, PageSource, ProviderId, Result,
-    SourceId,
+    Chapter, Content, ContentKey, ContentMeta, ContentType, CoreError, License, PageRef,
+    PageSource, ProviderId, Result, SourceId,
 };
 use rustoon_network::{HttpClient, NetworkPolicy};
 use rustoon_provider_api::{
@@ -131,6 +131,13 @@ impl PepperCarrot {
             return Ok(None);
         };
         Ok(Some(Content {
+            meta: ContentMeta {
+                artists: vec!["David Revoy".into()],
+                content_type: Some(ContentType::Webcomic),
+                available_languages: LANGUAGES.map(str::to_owned).to_vec(),
+                source_url: Some(format!("https://www.peppercarrot.com/{language}/")),
+                ..ContentMeta::default()
+            },
             key: ContentKey::new(PROVIDER_ID, language)?,
             title: format!("Pepper&Carrot ({language})"),
             authors: vec!["David Revoy".into()],
