@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="7" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-25T06:02:35" hostname="localhost">
+  <testsuite name="dev.kynx.rustoon.DesignTourTest" tests="1" failures="0" errors="0" skipped="0" time="94.478" timestamp="2026-12-25T06:02:35" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="everyDestinationWorksInBothThemes" classname="dev.kynx.rustoon.DesignTourTest" time="94.478" />
+  </testsuite>
+  <testsuite name="dev.kynx.rustoon.LibraryFlowTest" tests="3" failures="0" errors="0" skipped="0" time="7.246" timestamp="2026-12-25T06:02:35" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="rustCoreAnswers" classname="dev.kynx.rustoon.LibraryFlowTest" time="1.339" />
+    <testcase name="fixtureTitleCanBeAddedToTheLibrary" classname="dev.kynx.rustoon.LibraryFlowTest" time="3.200" />
+    <testcase name="aSampleChapterOpensOnItsFirstPage" classname="dev.kynx.rustoon.LibraryFlowTest" time="2.707" />
+  </testsuite>
+  <testsuite name="dev.kynx.rustoon.RealSourceFlowTest" tests="3" failures="0" errors="0" skipped="0" time="47.751" timestamp="2026-12-25T06:02:35" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="theSourceManagerChecksAndSwitchesRealSources" classname="dev.kynx.rustoon.RealSourceFlowTest" time="10.057" />
+    <testcase name="aRealComicCanBeBrowsedAndRead" classname="dev.kynx.rustoon.RealSourceFlowTest" time="20.273" />
+    <testcase name="aPublicDomainStripCanBeRead" classname="dev.kynx.rustoon.RealSourceFlowTest" time="17.421" />
+  </testsuite>
+</testsuites>
