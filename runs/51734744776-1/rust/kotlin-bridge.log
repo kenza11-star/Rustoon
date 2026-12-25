@@ -1,0 +1,143 @@
+   Compiling futures-sink v0.3.34
+   Compiling slab v0.4.12
+   Compiling getrandom v0.4.4
+   Compiling hyper v1.13.1
+   Compiling futures-channel v0.3.34
+   Compiling tempfile v3.27.0
+   Compiling futures-util v0.3.34
+   Compiling uniffi_pipeline v0.33.0
+   Compiling uniffi_meta v0.33.0
+   Compiling uniffi_macros v0.33.0
+   Compiling hyper-util v0.1.22
+   Compiling tower v0.5.3
+   Compiling futures-executor v0.3.34
+   Compiling tower-http v0.6.11
+   Compiling futures v0.3.34
+   Compiling rustoon-provider-manager v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_manager)
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling uniffi v0.33.0
+   Compiling rustoon-network v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/network)
+   Compiling rustoon-provider-commons v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/commons)
+   Compiling rustoon-provider-peppercarrot v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/peppercarrot)
+   Compiling rustoon-core v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/core)
+   Compiling rustoon-ffi v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.32s
+ Downloading crates ...
+  Downloaded strsim v0.11.1
+  Downloaded clap_lex v1.1.2
+  Downloaded anstyle v1.0.15
+  Downloaded clap v4.6.10
+  Downloaded clap_derive v4.6.9
+  Downloaded clap_builder v4.6.10
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling quote v1.0.47
+   Compiling indexmap v2.15.0
+   Compiling winnow v1.0.5
+   Compiling proc-macro2 v1.0.107
+   Compiling siphasher v1.0.5
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling rustc-hash v2.1.5
+   Compiling serde_json v1.0.157
+   Compiling target-lexicon v0.13.6
+   Compiling glob v0.3.4
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling synstructure v0.14.0
+   Compiling uniffi_internal_macros v0.33.0
+   Compiling scroll_derive v0.12.1
+   Compiling serde_derive v1.0.230
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling thiserror-impl v2.0.21
+   Compiling zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.7
+   Compiling yoke v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling thiserror v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling futures-macro v0.3.34
+   Compiling zerovec v0.11.9
+   Compiling tokio v1.55.0
+   Compiling futures-util v0.3.34
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling serde v1.0.230
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling rustoon-domain v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/domain)
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling async-trait v0.1.92
+   Compiling idna_adapter v1.2.2
+   Compiling basic-toml v0.1.10
+   Compiling idna v1.1.0
+   Compiling rustoon-provider-api v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_api)
+   Compiling url v2.5.9
+   Compiling hyper v1.13.1
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.22
+   Compiling tokio-rustls v0.26.6
+   Compiling tower-http v0.6.11
+   Compiling askama_parser v0.16.1
+   Compiling serde_urlencoded v0.7.1
+   Compiling uniffi_pipeline v0.33.0
+   Compiling uniffi_meta v0.33.0
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling camino v1.2.6
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling fs-err v3.3.2
+   Compiling smawk v0.3.3
+   Compiling termcolor v1.4.1
+   Compiling unicode-width v0.2.3
+   Compiling textwrap v0.16.4
+   Compiling codespan-reporting v0.13.1
+   Compiling rustoon-network v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/network)
+   Compiling askama_derive v0.16.1
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling futures-executor v0.3.34
+   Compiling scroll v0.12.0
+   Compiling weedle2 v5.0.0
+   Compiling cargo-platform v0.3.3
+   Compiling askama_macros v0.16.1
+   Compiling semver v1.0.28
+   Compiling clap_lex v1.1.2
+   Compiling anstyle v1.0.15
+   Compiling strsim v0.11.1
+   Compiling plain v0.2.3
+   Compiling goblin v0.8.2
+   Compiling clap_builder v4.6.10
+   Compiling uniffi_udl v0.33.0
+   Compiling askama v0.16.1
+   Compiling cargo_metadata v0.23.1
+   Compiling uniffi_parse_rs v0.33.0
+   Compiling futures v0.3.34
+   Compiling rustoon-cache v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/cache)
+   Compiling async-compat v0.2.7
+   Compiling rustoon-application v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/application)
+   Compiling clap_derive v4.6.9
+   Compiling uniffi_core v0.33.0
+   Compiling uniffi_macros v0.33.0
+   Compiling rustoon-storage v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/storage)
+   Compiling rustoon-provider-manager v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/provider_manager)
+   Compiling uniffi_bindgen v0.33.0
+   Compiling clap v4.6.10
+   Compiling rustoon-provider-demo v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/demo)
+   Compiling rustoon-provider-commons v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/commons)
+   Compiling rustoon-provider-peppercarrot v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/providers/peppercarrot)
+   Compiling rustoon-reader v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/reader)
+   Compiling rustoon-core v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/core)
+   Compiling uniffi v0.33.0
+   Compiling rustoon-ffi v0.1.0 (/home/runner/work/Rustoon/Rustoon/crates/ffi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 04s
+     Running `target/debug/uniffi-bindgen generate --library target/debug/librustoon_ffi.so --language kotlin --out-dir target/kotlin-bridge/bindings --no-format`
+health: HealthReport(status=OK, coreVersion=0.1.0, apiVersion=8)
+kotlin bridge: OK
