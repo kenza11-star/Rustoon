@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kynx.rustoon.R
 import dev.kynx.rustoon.core.ReadingStatus
 import dev.kynx.rustoon.core.ShelfItem
-import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.components.ComicCard
 import dev.kynx.rustoon.ui.components.EmptyState

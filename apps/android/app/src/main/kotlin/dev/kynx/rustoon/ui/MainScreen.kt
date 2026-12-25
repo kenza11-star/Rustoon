@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import dev.kynx.rustoon.R
-import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.theme.Brand
 

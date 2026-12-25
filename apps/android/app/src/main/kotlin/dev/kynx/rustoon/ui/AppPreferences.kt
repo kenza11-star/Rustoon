@@ -1,4 +1,4 @@
-package dev.kynx.rustoon.data
+package dev.kynx.rustoon.ui
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow

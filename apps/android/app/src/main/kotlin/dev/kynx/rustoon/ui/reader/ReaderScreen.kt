@@ -28,9 +28,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kynx.rustoon.core.Background
 import dev.kynx.rustoon.core.ContentRef
 import dev.kynx.rustoon.core.ReadingMode
-import dev.kynx.rustoon.data.AppPreferences
+import dev.kynx.rustoon.ui.AppPreferences
 import dev.kynx.rustoon.data.ChapterSession
-import dev.kynx.rustoon.data.ReaderOrientation
+import dev.kynx.rustoon.ui.ReaderOrientation
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.Loaded
 import kotlinx.coroutines.delay

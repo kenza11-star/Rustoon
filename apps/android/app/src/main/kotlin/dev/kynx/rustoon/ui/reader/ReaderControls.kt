@@ -36,8 +36,8 @@ import dev.kynx.rustoon.core.ReadingDirection
 import dev.kynx.rustoon.core.ReadingMode
 import dev.kynx.rustoon.R
 import dev.kynx.rustoon.data.ChapterSession
-import dev.kynx.rustoon.data.Preferences
-import dev.kynx.rustoon.data.ReaderOrientation
+import dev.kynx.rustoon.ui.Preferences
+import dev.kynx.rustoon.ui.ReaderOrientation
 import dev.kynx.rustoon.ui.components.IconAction
 import dev.kynx.rustoon.ui.components.ReadingProgressIndicator
 import kotlin.math.roundToInt

@@ -3,7 +3,7 @@ package dev.kynx.rustoon
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.net.ConnectivityManager
-import dev.kynx.rustoon.data.AppPreferences
+import dev.kynx.rustoon.ui.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.reader.trimDecodedImages
 

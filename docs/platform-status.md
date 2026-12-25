@@ -6,6 +6,18 @@ None of these is production ready. "Verified" means the command was run and
 passed, locally or in CI (logs are on the `ci-logs` branch). Nothing has run on
 a physical device.
 
+## Design system and five destinations (2026-12-25)
+
+| Item | State |
+| --- | --- |
+| Rust: metadata, reading status, categories, read marks, updates, discovery, home feed, migration | Tested locally (`cargo test --workspace`, 79 passed) |
+| Android: brand theme, Home, Discover, My Series, Downloads, Profile, Updates, reader controls | **Written, not yet compiled or run.** Only syntax and the data layer were checked locally; `DesignTourTest` and the updated flow tests have not run |
+| Trending and popularity rankings | Not available: no connected source publishes them, and the screens say so |
+| Extensions | Sources are compiled in; installing extensions is not supported |
+| Desktop, iOS, web | Keep their previous screens |
+
+The Android results below are for `5f61b2d`, before this change.
+
 ## Phase 6 acceptance: a real source
 
 Phase 6 is not complete on UI and reader behaviour with sample data alone. At

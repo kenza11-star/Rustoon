@@ -36,7 +36,6 @@ import dev.kynx.rustoon.R
 import dev.kynx.rustoon.core.ContentInfo
 import dev.kynx.rustoon.core.ContentType
 import dev.kynx.rustoon.core.HomeFeed
-import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.data.userMessage
 import dev.kynx.rustoon.ui.components.ComicCard

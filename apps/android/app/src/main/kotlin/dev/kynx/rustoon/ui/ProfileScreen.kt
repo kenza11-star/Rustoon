@@ -32,9 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kynx.rustoon.core.healthCheck
-import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
-import dev.kynx.rustoon.data.ThemeMode
 import dev.kynx.rustoon.data.userMessage
 import dev.kynx.rustoon.ui.components.GenreChip
 import dev.kynx.rustoon.ui.components.Mascot

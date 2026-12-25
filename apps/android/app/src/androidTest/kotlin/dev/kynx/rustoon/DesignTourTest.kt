@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import dev.kynx.rustoon.core.ContentRef
 import dev.kynx.rustoon.core.ReadingStatus
-import dev.kynx.rustoon.data.ThemeMode
+import dev.kynx.rustoon.ui.ThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.reader.ReaderScreen
 
