@@ -1,5 +1,6 @@
 package dev.kynx.rustoon.ui.reader
 
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,10 +24,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kynx.rustoon.core.Background
 import dev.kynx.rustoon.core.ContentRef
 import dev.kynx.rustoon.core.ReadingMode
+import dev.kynx.rustoon.data.AppPreferences
 import dev.kynx.rustoon.data.ChapterSession
+import dev.kynx.rustoon.data.ReaderOrientation
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.ui.Loaded
 import kotlinx.coroutines.delay
@@ -35,21 +39,26 @@ import kotlinx.coroutines.launch
 @Composable
 fun ReaderScreen(
     repository: RustoonRepository,
+    preferences: AppPreferences,
     content: ContentRef,
     chapterId: String,
+    back: () -> Unit,
     onChangeChapter: (String) -> Unit,
 ) {
     Loaded(content, chapterId, load = { repository.openChapter(content, chapterId) }) { session ->
-        Reader(repository, session, onChangeChapter)
+        Reader(repository, preferences, session, back, onChangeChapter)
     }
 }
 
 @Composable
 private fun Reader(
     repository: RustoonRepository,
+    preferences: AppPreferences,
     session: ChapterSession,
+    back: () -> Unit,
     onChangeChapter: (String) -> Unit,
 ) {
+    val device by preferences.values.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val last = (session.pageCount - 1).coerceAtLeast(0)
     var settings by remember { mutableStateOf(session.settings) }
@@ -81,6 +90,32 @@ private fun Reader(
     DisposableEffect(view, settings.keepScreenOn) {
         view.keepScreenOn = settings.keepScreenOn
         onDispose { view.keepScreenOn = false }
+    }
+
+    // Brightness and orientation apply to the reader only.
+    val activity = LocalActivity.current
+    DisposableEffect(activity, device.readerBrightness) {
+        fun brightness(level: Float) {
+            activity?.window?.let {
+                it.attributes = it.attributes.apply { screenBrightness = level }
+            }
+        }
+        // Below zero hands brightness back to the system.
+        brightness(device.readerBrightness.takeIf { it >= 0f } ?: -1f)
+        onDispose { brightness(-1f) }
+    }
+    DisposableEffect(activity, device.readerOrientation) {
+        activity?.requestedOrientation = when (device.readerOrientation) {
+            ReaderOrientation.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ReaderOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ReaderOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        onDispose {
+            // Rotating recreates the activity; only leaving the reader resets it.
+            if (activity?.isChangingConfigurations == false) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
     }
 
     // Full screen while reading; the bars return with the controls and on exit.
@@ -124,7 +159,10 @@ private fun Reader(
             ReadingMode.HORIZONTAL -> PagedPages(pages)
         }
         if (controls) {
+            ReaderTopBar(back)
             ReaderControls(
+                device = device,
+                onDevice = preferences::change,
                 session = session,
                 settings = settings,
                 page = page,

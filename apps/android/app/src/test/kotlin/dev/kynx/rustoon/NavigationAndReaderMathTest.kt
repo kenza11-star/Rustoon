@@ -16,6 +16,8 @@ class NavigationAndReaderMathTest {
         listOf(
             Screen.Main,
             Screen.Providers,
+            Screen.Updates,
+            Screen.History,
             Screen.Details(content),
             Screen.Chapter(content, "ch 1"),
         ).forEach { assertEquals(it, Screen.decode(it.encode())) }

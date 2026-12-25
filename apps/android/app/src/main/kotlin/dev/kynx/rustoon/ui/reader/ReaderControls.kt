@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -32,11 +34,28 @@ import dev.kynx.rustoon.core.FitMode
 import dev.kynx.rustoon.core.ReaderSettings
 import dev.kynx.rustoon.core.ReadingDirection
 import dev.kynx.rustoon.core.ReadingMode
+import dev.kynx.rustoon.R
 import dev.kynx.rustoon.data.ChapterSession
+import dev.kynx.rustoon.data.Preferences
+import dev.kynx.rustoon.data.ReaderOrientation
+import dev.kynx.rustoon.ui.components.IconAction
+import dev.kynx.rustoon.ui.components.ReadingProgressIndicator
 import kotlin.math.roundToInt
 
 @Composable
+fun BoxScope.ReaderTopBar(back: () -> Unit) {
+    Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth(), tonalElevation = 4.dp) {
+        Row(Modifier.statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(R.drawable.ic_back, "Back", back)
+            Text("Reader", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
 fun BoxScope.ReaderControls(
+    device: Preferences,
+    onDevice: ((Preferences) -> Preferences) -> Unit,
     session: ChapterSession,
     settings: ReaderSettings,
     page: Int,
@@ -54,6 +73,7 @@ fun BoxScope.ReaderControls(
                 .padding(12.dp),
         ) {
             Text("Page ${page + 1} of ${session.pageCount}")
+            ReadingProgressIndicator((page + 1f) / session.pageCount.coerceAtLeast(1))
             if (session.pageCount > 1) {
                 var slider by remember(page) { mutableFloatStateOf(page.toFloat()) }
                 Slider(
@@ -70,6 +90,26 @@ fun BoxScope.ReaderControls(
                 label = { Text(if (bookmarked) "Page bookmarked" else "Bookmark page") },
             )
             ReaderSettingsChoices(settings, onSettings)
+            Text("Screen rotation")
+            Choices(ReaderOrientation.entries, device.readerOrientation, { it.label() }) { picked ->
+                onDevice { it.copy(readerOrientation = picked) }
+            }
+            val own = device.readerBrightness >= 0f
+            FilterChip(
+                selected = !own,
+                onClick = {
+                    onDevice { it.copy(readerBrightness = if (own) -1f else 0.5f) }
+                },
+                label = { Text("System brightness") },
+            )
+            if (own) {
+                Slider(
+                    value = device.readerBrightness,
+                    onValueChange = { level -> onDevice { it.copy(readerBrightness = level) } },
+                    valueRange = 0.05f..1f,
+                    modifier = Modifier.semantics { contentDescription = "Brightness" },
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
                     enabled = session.previousChapter != null,
@@ -118,6 +158,12 @@ private fun <T> Choices(options: List<T>, selected: T, label: (T) -> String, onP
             )
         }
     }
+}
+
+private fun ReaderOrientation.label() = when (this) {
+    ReaderOrientation.AUTO -> "Auto"
+    ReaderOrientation.PORTRAIT -> "Portrait"
+    ReaderOrientation.LANDSCAPE -> "Landscape"
 }
 
 private fun ReadingMode.label() = when (this) {

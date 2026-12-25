@@ -3,6 +3,10 @@ package dev.kynx.rustoon.data
 import dev.kynx.rustoon.core.ChapterInfo
 import dev.kynx.rustoon.core.ContentInfo
 import dev.kynx.rustoon.core.ContentRef
+import dev.kynx.rustoon.core.DiscoverFilter
+import dev.kynx.rustoon.core.HomeFeed
+import dev.kynx.rustoon.core.ReadingStatus
+import dev.kynx.rustoon.core.ShelfItem
 import dev.kynx.rustoon.core.DownloadStatus
 import dev.kynx.rustoon.core.HistoryEntry
 import dev.kynx.rustoon.core.Progress
@@ -22,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -32,6 +38,8 @@ class RustoonRepository(
     private val dataDir: String,
     private val cacheDir: String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Why downloads may not use the network now, or null when they may. */
+    private val downloadBlocker: () -> String? = { null },
 ) {
     private val core by lazy { RustoonCore.open(dataDir, cacheDir) }
 
@@ -58,6 +66,54 @@ class RustoonRepository(
         call { it.search(providerId, query, language) }
 
     suspend fun library() = call { it.library() }
+
+    suspend fun shelf(): List<ShelfItem> {
+        awaitWrites()
+        return call { it.shelf() }
+    }
+
+    /** The last home feed, shown while a newer one is fetched. */
+    @Volatile
+    var lastHome: HomeFeed? = null
+        private set
+
+    suspend fun home(language: String): HomeFeed {
+        awaitWrites()
+        return call { it.home(language) }.also { lastHome = it }
+    }
+
+    suspend fun discover(query: String, filter: DiscoverFilter) =
+        call { it.discover(query, filter) }
+
+    suspend fun updates() = call { it.updates(200u) }
+
+    suspend fun refreshLibrary() = call { it.refreshLibrary() }
+
+    suspend fun migrate(from: ContentRef, to: ContentRef) {
+        awaitWrites()
+        call { it.migrate(from, to) }
+    }
+
+    suspend fun setReadingStatus(content: ContentRef, status: ReadingStatus) {
+        awaitWrites()
+        call { it.setReadingStatus(content, status) }
+    }
+
+    suspend fun categories() = call { it.categories() }
+
+    suspend fun deleteCategory(name: String) = call { it.deleteCategory(name) }
+
+    suspend fun setTitleCategories(content: ContentRef, names: List<String>) =
+        call { it.setTitleCategories(content, names) }
+
+    suspend fun setChaptersRead(content: ContentRef, chapterIds: List<String>, read: Boolean) {
+        awaitWrites()
+        call { it.setChaptersRead(content, chapterIds, read) }
+    }
+
+    suspend fun downloadItems() = call { it.downloadItems() }
+
+    suspend fun offlineSizeBytes() = call { it.offlineSizeBytes().toLong() }
 
     suspend fun history(limit: Int = 100): List<HistoryEntry> {
         awaitWrites()
@@ -96,15 +152,23 @@ class RustoonRepository(
     suspend fun downloadStatuses(content: ContentRef) =
         call { it.downloadStatuses(content).associateBy { status -> status.chapterId } }
 
+    /** Chapters download two at a time; the rest wait their turn. */
+    private val slots = Semaphore(2)
+
     /** Keeps running when the screen closes. A second call for the same chapter is ignored. */
     @Synchronized
     fun startDownload(content: ContentRef, chapterId: String) {
         val id = DownloadId(content, chapterId)
         if (downloadJobs[id]?.isActive == true) return
+        val blocked = downloadBlocker()
+        if (blocked != null) {
+            downloadState.update { it.copy(failed = it.failed + (id to blocked)) }
+            return
+        }
         downloadState.update { it.copy(active = it.active + id, failed = it.failed - id) }
         downloadJobs[id] = writes.launch {
             try {
-                core.downloadChapter(content, chapterId)
+                slots.withPermit { core.downloadChapter(content, chapterId) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -114,6 +178,13 @@ class RustoonRepository(
                 downloadState.update { it.copy(active = it.active - id) }
             }
         }
+    }
+
+    /** Stops a download and keeps the pages already saved, so it can resume. */
+    suspend fun pauseDownload(content: ContentRef, chapterId: String) {
+        val id = DownloadId(content, chapterId)
+        synchronized(this) { downloadJobs.remove(id) }?.cancelAndJoin()
+        downloadState.update { it.copy(active = it.active - id) }
     }
 
     /** Cancels a running download and deletes what was saved of the chapter. */
@@ -133,6 +204,10 @@ class RustoonRepository(
                 saved = it.isInLibrary(content),
                 latest = it.latestProgress(content),
                 downloads = it.downloadStatuses(content).associateBy { status -> status.chapterId },
+                status = it.readingStatus(content),
+                categories = it.titleCategories(content),
+                allCategories = it.categories(),
+                read = it.readChapters(content).toSet(),
             )
         }
     }
@@ -206,6 +281,10 @@ data class TitleDetails(
     val saved: Boolean,
     val latest: Progress?,
     val downloads: Map<String, DownloadStatus>,
+    val status: ReadingStatus,
+    val categories: List<String>,
+    val allCategories: List<String>,
+    val read: Set<String>,
 )
 
 data class DownloadId(val content: ContentRef, val chapterId: String)

@@ -23,7 +23,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.io.FileInputStream
 
 /**
  * The whole reading path against the real Pepper&Carrot site, with no fixtures:
@@ -37,49 +36,46 @@ class RealSourceFlowTest {
 
     @Test
     fun aRealComicCanBeBrowsedAndRead() {
-        compose.onNodeWithText("Browse").performClick()
-        await(hasText(SOURCE))
-        compose.onNodeWithText(SOURCE).performScrollTo().performClick()
-        await(hasText(TITLE))
+        compose.discoverSource(SOURCE)
+        await(hasText("7 titles.", substring = true))
+        compose.scrollTo(hasText(TITLE))
         // Gives the covers, which load one by one, time to appear.
         Thread.sleep(8_000)
-        screenshot("real-1-catalog")
+        compose.screenshot("real-1-catalog")
 
         compose.onNodeWithText(TITLE).performClick()
-        await(hasText("Add to library"))
-        screenshot("real-2-details")
+        await(hasText("My Series", substring = true))
+        compose.screenshot("real-2-details")
 
         val chapter = hasText(FIRST_CHAPTER, substring = true)
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(chapter)
         compose.onNode(chapter).performClick()
         await(hasContentDescription("Page 1"))
-        screenshot("real-3-reader-first-page")
+        compose.screenshot("real-3-reader-first-page")
 
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         await(hasContentDescription("Page 2"))
-        screenshot("real-4-reader-comic-page")
+        compose.screenshot("real-4-reader-comic-page")
 
         assertPageFilesAreRealImages()
     }
 
     @Test
     fun aPublicDomainStripCanBeRead() {
-        compose.onNodeWithText("Browse").performClick()
-        await(hasText("Wikimedia Commons"))
-        compose.onNodeWithText("Wikimedia Commons").performScrollTo().performClick()
+        compose.discoverSource("Wikimedia Commons")
         await(hasText(STRIP))
         Thread.sleep(8_000)
-        screenshot("commons-1-catalog")
+        compose.screenshot("commons-1-catalog")
 
         compose.onNodeWithText(STRIP).performClick()
-        await(hasText("Add to library"))
-        screenshot("commons-2-details")
+        await(hasText("My Series", substring = true))
+        compose.screenshot("commons-2-details")
 
         val chapter = hasText("October 1905")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(chapter)
         compose.onNode(chapter).performClick()
         await(hasContentDescription("Page 1"))
-        screenshot("commons-3-reader")
+        compose.screenshot("commons-3-reader")
 
         runBlocking {
             val app = InstrumentationRegistry.getInstrumentation().targetContext
@@ -94,7 +90,7 @@ class RealSourceFlowTest {
 
     @Test
     fun theSourceManagerChecksAndSwitchesRealSources() {
-        compose.onNodeWithText("Settings").performClick()
+        compose.tab("Profile")
         await(hasText("Manage sources"))
         compose.onNodeWithText("Manage sources").performScrollTo().performClick()
         await(hasContentDescription("Use Rustoon samples"))
@@ -104,7 +100,7 @@ class RealSourceFlowTest {
         val sources = listOf("peppercarrot" to SOURCE, "commons" to "Wikimedia Commons")
         for ((id, name) in sources) {
             val check = hasContentDescription("Check $name")
-            scrollTo(check)
+            compose.scrollTo(check)
             compose.onNode(check).performClick()
             // The button is enabled again once the live site has answered.
             compose.waitUntil(90_000) {
@@ -113,23 +109,19 @@ class RealSourceFlowTest {
             await(hasContentDescription("$name status: On · Healthy"))
             val checked = runBlocking { app.repository.checkProvider(id) }
             assertEquals(SourceHealth.Healthy, checked.health)
-            screenshot("manager-health-$id")
+            compose.screenshot("manager-health-$id")
         }
 
         val use = hasContentDescription("Use Wikimedia Commons")
         val off = hasContentDescription("Wikimedia Commons status: Off", substring = true)
-        scrollTo(use)
+        compose.scrollTo(use)
         compose.onNode(use).performClick()
         await(off)
         compose.onNode(use).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(off).fetchSemanticsNodes().isEmpty() }
 
-        scrollTo(hasContentDescription("Open WEBTOON website"))
-        screenshot("manager-linked")
-    }
-
-    private fun scrollTo(matcher: SemanticsMatcher) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        compose.scrollTo(hasContentDescription("Open WEBTOON website"))
+        compose.screenshot("manager-linked")
     }
 
     /** Every page of the chapter arrives as a decodable picture of real size. */
@@ -150,19 +142,7 @@ class RealSourceFlowTest {
         }
     }
 
-    private fun await(matcher: SemanticsMatcher) =
-        compose.waitUntilAtLeastOneExists(matcher, 90_000)
-
-    /** Saved where it survives the app being uninstalled after the tests. */
-    private fun screenshot(name: String) {
-        compose.waitForIdle()
-        Thread.sleep(1_500)
-        val output = InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("screencap -p /data/local/tmp/rustoon-$name.png")
-        // Reading to the end waits for the command to finish.
-        FileInputStream(output.fileDescriptor).use { it.readBytes() }
-        output.close()
-    }
+    private fun await(matcher: SemanticsMatcher) = compose.await(matcher)
 
     private companion object {
         const val SOURCE = "Pepper&Carrot"

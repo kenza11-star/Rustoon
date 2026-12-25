@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,13 +44,14 @@ import dev.kynx.rustoon.core.SourceKind
 import dev.kynx.rustoon.core.linkedSources
 import dev.kynx.rustoon.data.RustoonRepository
 import dev.kynx.rustoon.data.userMessage
-import dev.kynx.rustoon.ui.components.SectionTitle
+import dev.kynx.rustoon.ui.components.SectionHeader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** The source manager: what can be read, on what ground, and whether it works. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
+fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit, open: (Screen) -> Unit) {
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
@@ -57,6 +61,7 @@ fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
     // Kept across reloads, so the list does not jump back to the top.
     var providers by remember { mutableStateOf<List<ProviderInfo>>(emptyList()) }
     val linked = remember { linkedSources() }
+    var page by rememberSaveable { mutableStateOf(SourcePage.SOURCES) }
 
     BackScaffold("Source Manager", back) {
         LaunchedEffect(revision) {
@@ -90,7 +95,16 @@ fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
             }
         }
 
-        LazyColumn(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+        PrimaryTabRow(page.ordinal) {
+            SourcePage.entries.forEach {
+                Tab(page == it, { page = it }, text = { Text(it.title) })
+            }
+        }
+        when (page) {
+        SourcePage.EXTENSIONS -> Extensions(providers)
+        SourcePage.MIGRATION -> Migration(repository, open)
+        SourcePage.SOURCES -> LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Choices("All languages", languages, language, { it }) { language = it }
@@ -98,7 +112,7 @@ fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
                     problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
-            item { SectionTitle("Readable in the app") }
+            item { SectionHeader("Readable in the app") }
             items(providers.filter { shown(it.languages, it.categories) }, key = { it.id }) {
                 ProviderCard(
                     it,
@@ -117,7 +131,7 @@ fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
                 )
                 HorizontalDivider()
             }
-            item { SectionTitle("Official websites only") }
+            item { SectionHeader("Official websites only") }
             item {
                 Text(
                     "Rustoon has no permission to show these, so it only opens their " +
@@ -136,7 +150,15 @@ fun ProvidersScreen(repository: RustoonRepository, back: () -> Unit) {
                 )
             }
         }
+        }
+        }
     }
+}
+
+private enum class SourcePage(val title: String) {
+    SOURCES("Sources"),
+    EXTENSIONS("Extensions"),
+    MIGRATION("Migration"),
 }
 
 @Composable

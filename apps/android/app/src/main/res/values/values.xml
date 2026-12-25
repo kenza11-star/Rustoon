@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Rustoon</string>
-    <color name="launcher_background">#FF94461F</color>
-    <style name="Theme.Rustoon" parent="android:Theme.Material.NoActionBar" />
+    <color name="launcher_background">#FF171717</color>
+    <color name="window_background">#FFFFF4E8</color>
+    <style name="Theme.Rustoon" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>
